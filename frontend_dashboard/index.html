@@ -7,7 +7,7 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <title>SecOps Defense Hub - Integrated Threat Provenance & Quarantine</title>
-  <link rel="stylesheet" href="styles.css?v=velvet_midnight_permanent_v1">
+  <link rel="stylesheet" href="styles.css?v=velvet_xai_v2">
   <!-- Chart.js for ML metrics visualization -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
@@ -302,6 +302,17 @@
               </div>
             </div>
 
+            <div class="xai-explanation-card section-card hidden" id="xaiExplanationCard" style="margin-top: 20px; border-left: 4px solid var(--purple-accent);">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                <h3 style="font-size: 15px; color: #ffffff; display: flex; align-items: center; gap: 8px;">
+                  <span>🧠</span> Explainable AI (XAI) & Threat Attribution
+                </h3>
+                <span class="chain-id" id="xaiRiskLevel" style="font-size: 11px;">RISK: HIGH</span>
+              </div>
+              <p id="xaiSummary" style="font-size: 13px; color: #f1f5f9; line-height: 1.6; margin-bottom: 14px;"></p>
+              <div id="xaiMitreContainer" style="display: flex; gap: 8px; flex-wrap: wrap;"></div>
+            </div>
+
             <div class="lexical-breakdown-card">
               <h3>Extracted 12 Lexical & Structural Signals</h3>
               <div class="signals-grid" id="signalsGrid"></div>
@@ -312,6 +323,6 @@
     </main>
   </div>
 
-  <script src="app.js?v=velvet_midnight_permanent_v1"></script>
+  <script src="app.js?v=velvet_xai_v2"></script>
 </body>
 </html>

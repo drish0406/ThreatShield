@@ -185,6 +185,10 @@ function prependProvenanceCard(record, prepend = true) {
         <div style="font-size: 11px; color: #cbd5e1; margin-top: 4px;">Threat: ${escapeHtml(record.threat_signature || "Signature-Match")}</div>
       </div>
     </div>
+    ${record.human_narrative ? `
+    <div style="margin-top: 14px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.06); font-size: 11.5px; color: #cbd5e1; line-height: 1.5;">
+      <strong style="color: #c084fc;">Forensic Attribution Narrative:</strong> ${escapeHtml(record.human_narrative)}
+    </div>` : ""}
   `;
 
   if (prepend && container.firstChild) {
@@ -469,6 +473,27 @@ async function runScan(url) {
 
     document.getElementById("resConfText").textContent = `Confidence: ${confPct}% ${data.whitelist_bypassed ? "(Trusted Domain Whitelist)" : ""}`;
     document.getElementById("resLatency").textContent = `Inference Latency: ${data.inference_time_ms} ms`;
+
+    // Render XAI Explanation & MITRE ATT&CK
+    const xaiCard = document.getElementById("xaiExplanationCard");
+    if (xaiCard && data.explanation) {
+      xaiCard.classList.remove("hidden");
+      document.getElementById("xaiRiskLevel").textContent = `RISK: ${(data.risk_level || "MEDIUM").toUpperCase()}`;
+      document.getElementById("xaiSummary").textContent = data.explanation.human_summary || "Analysis complete.";
+      
+      const mitreWrap = document.getElementById("xaiMitreContainer");
+      mitreWrap.innerHTML = "";
+      (data.explanation.mitre_attack_techniques || []).forEach((t) => {
+        const tag = document.createElement("span");
+        tag.className = "chain-id";
+        tag.style.background = "rgba(168, 85, 247, 0.15)";
+        tag.style.border = "1px solid var(--purple-accent)";
+        tag.style.color = "#c084fc";
+        tag.style.fontSize = "11px";
+        tag.textContent = `[${t.id}] ${t.name}`;
+        mitreWrap.appendChild(tag);
+      });
+    }
 
     // Probability Bars
     const probContainer = document.getElementById("probBars");
