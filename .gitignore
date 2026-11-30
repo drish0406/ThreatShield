@@ -1,0 +1,38 @@
+# Byte-compiled / optimized files
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+
+# Virtual Environments
+venv/
+.venv/
+env/
+ENV/
+
+# IDE & OS Files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Live Quarantine Vault & Test Payloads (Security: Never commit malware payloads)
+endpoint_agent/quarantine_vault/*.quarantined
+endpoint_agent/quarantine_vault/*.exe
+endpoint_agent/quarantine_vault/*.com
+endpoint_agent/quarantine_vault/*.bin
+endpoint_agent/downloads/*.exe
+endpoint_agent/downloads/*.com
+endpoint_agent/downloads/*.bin
+!endpoint_agent/quarantine_vault/.gitkeep
+
+# Large Raw Data Files (>50MB) - Use sample_dataset.csv or download links
+data/dataset_1.csv
+data/dataset_2.csv
+
+# Runtime Logs & Transient Files
+backend/data/logs/*.jsonl
+backend/data/logs/*.log
+!backend/data/logs/.gitkeep
+*.tmp

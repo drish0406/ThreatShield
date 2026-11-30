@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MalGuard Security Alert - Threat Blocked</title>
+  <link rel="stylesheet" href="blocked.css">
+</head>
+<body>
+  <div class="shield-container">
+    <div class="warning-icon">
+      <svg width="84" height="84" viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        <line x1="12" y1="8" x2="12" y2="12"/>
+        <line x1="12" y1="16" x2="12.01" y2="16"/>
+      </svg>
+    </div>
+
+    <div class="badge" id="threatBadge">MALICIOUS THREAT DETECTED</div>
+    <h1 class="title">Access to Dangerous Site Blocked</h1>
+    <p class="subtitle">
+      MalGuard's real-time machine learning threat pipeline has classified this URL as dangerous and intercepted the connection before any web payload or exploit could be downloaded.
+    </p>
+
+    <div class="threat-card">
+      <div class="card-row">
+        <span class="label">Target Destination:</span>
+        <span class="value url-value" id="targetUrl">Loading...</span>
+      </div>
+      <div class="card-row">
+        <span class="label">Threat Classification:</span>
+        <span class="value highlight-threat" id="threatType">Loading...</span>
+      </div>
+      <div class="card-row">
+        <span class="label">Model Confidence:</span>
+        <div class="confidence-bar-wrap">
+          <div class="confidence-bar" id="confBar"></div>
+          <span class="conf-text" id="confText">0%</span>
+        </div>
+      </div>
+      <div class="card-row">
+        <span class="label">Shannon Entropy:</span>
+        <span class="value" id="entropyVal">N/A</span>
+      </div>
+    </div>
+
+    <div class="action-buttons">
+      <button class="btn btn-primary" id="goBackBtn">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="15 18 9 12 15 6"></polyline>
+        </svg>
+        Return to Safety (Recommended)
+      </button>
+      <button class="btn btn-secondary" id="advancedBtn">Advanced Forensic Info</button>
+      <button class="btn btn-danger-link" id="proceedBtn">Proceed to Dangerous Site (Unsafe)</button>
+    </div>
+
+    <div class="forensic-drawer hidden" id="forensicDrawer">
+      <h3>Multi-Vector Defense Correlation Details</h3>
+      <p>This web intercept is recorded in the synchronized endpoint defense telemetry pipeline. If a file payload download attempt occurred, the host-based antivirus agent (mArUnGuard) has registered a forensic tracking ticket.</p>
+      <div class="code-box">
+        <strong>Engine:</strong> Random Forest Classifier (TF-IDF + 12 Lexical Features)<br>
+        <strong>Status:</strong> HTTP Handshake Intercepted & Quarantined<br>
+        <strong>Correlation State:</strong> Active Cross-Layer Telemetry
+      </div>
+    </div>
+  </div>
+
+  <script src="blocked.js"></script>
+</body>
+</html>

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>MalGuard Security</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="popup-container">
+    <header class="header">
+      <div class="logo">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#A855F7" stroke-width="2.2">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <path d="m9 12 2 2 4-4"/>
+        </svg>
+        <span>MalGuard ML</span>
+      </div>
+      <div class="status-dot" id="apiStatusDot" title="Backend Connection Status"></div>
+    </header>
+
+    <div class="status-card">
+      <div class="status-title" id="protectionTitle">Active Protection</div>
+      <div class="status-sub" id="backendStatusText">Backend: Connecting...</div>
+      <label class="toggle-switch">
+        <input type="checkbox" id="protectionToggle" checked>
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-item">
+        <div class="stat-num" id="blockedCount">0</div>
+        <div class="stat-lbl">Threats Blocked</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num" id="engineStatus">RF-100</div>
+        <div class="stat-lbl">ML Model</div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn-dash" id="openDashboardBtn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="7" height="9"/>
+          <rect x="14" y="3" width="7" height="5"/>
+          <rect x="14" y="12" width="7" height="9"/>
+          <rect x="3" y="16" width="7" height="5"/>
+        </svg>
+        Open SecOps Dashboard
+      </button>
+    </div>
+
+    <footer class="footer">
+      Multi-Vector Endpoint Defense • v1.0.0
+    </footer>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

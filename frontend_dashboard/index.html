@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <title>SecOps Defense Hub - Integrated Threat Provenance & Quarantine</title>
+  <link rel="stylesheet" href="styles.css?v=velvet_midnight_permanent_v1">
+  <!-- Chart.js for ML metrics visualization -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="app-layout">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="shield-logo">
+          <div class="logo-icon-wrap">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#A855F7" stroke-width="2.2">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              <path d="m9 12 2 2 4-4"/>
+            </svg>
+          </div>
+          <div>
+            <div class="logo-text">Unified Defense</div>
+            <div class="subtext">Multi-Vector Cyber Pipeline</div>
+          </div>
+        </div>
+      </div>
+
+      <nav class="nav-links">
+        <button class="nav-item active" data-tab="provenance">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 16v1a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v1"/><path d="M18 8h4a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-4"/><circle cx="8" cy="12" r="2"/></svg>
+          Threat Provenance
+        </button>
+        <button class="nav-item" data-tab="quarantine">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          Quarantine Vault
+          <span class="badge-count" id="quarantineCount">0</span>
+        </button>
+        <button class="nav-item" data-tab="signatures">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          Signature Database
+        </button>
+        <button class="nav-item" data-tab="analytics">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          ML Analytics & Metrics
+        </button>
+        <button class="nav-item" data-tab="scanner">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          Live Threat Scanner
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="connection-status">
+          <span class="pulse-indicator" id="liveDot"></span>
+          <span id="connectionText">WebSocket: Connecting...</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-content">
+      <!-- Top Header Stats -->
+      <header class="topbar">
+        <div class="page-title-wrap">
+          <h1 id="pageTitle">Threat Provenance & Correlation</h1>
+          <p class="subtitle">Unified cross-layer forensic tracking: Web Request &rarr; Host Payload &rarr; Automated Quarantine</p>
+        </div>
+        <div class="header-badges">
+          <div class="stat-badge">
+            <span class="lbl">Agent Status</span>
+            <span class="val green" id="agentStatusVal">Active Monitoring</span>
+          </div>
+          <div class="stat-badge">
+            <span class="lbl">Signatures</span>
+            <span class="val purple" id="activeSigCount">0 Loaded</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- TAB 1: THREAT PROVENANCE -->
+      <section class="tab-pane active" id="pane-provenance">
+        <div class="provenance-summary-banner">
+          <div class="banner-step">
+            <div class="step-num">1</div>
+            <div class="step-desc">
+              <strong>Web Ingress</strong>
+              <span>Browser Intercept & ML Scoring</span>
+            </div>
+          </div>
+          <div class="banner-arrow">&rarr;</div>
+          <div class="banner-step">
+            <div class="step-num">2</div>
+            <div class="step-desc">
+              <strong>Payload Detection</strong>
+              <span>Chunked SHA-256 Matching</span>
+            </div>
+          </div>
+          <div class="banner-arrow">&rarr;</div>
+          <div class="banner-step">
+            <div class="step-num">3</div>
+            <div class="step-desc">
+              <strong>Host Quarantine</strong>
+              <span>Atomic Vault Relocation</span>
+            </div>
+          </div>
+          <div class="banner-arrow">&rarr;</div>
+          <div class="banner-step">
+            <div class="step-num">4</div>
+            <div class="step-desc">
+              <strong>Unified Audit</strong>
+              <span>Forensic Attribution Log</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-card">
+          <div class="card-header-flex">
+            <h2>Correlated Multi-Vector Attack Chains</h2>
+            <button class="btn-refresh" id="refreshProvenanceBtn">Refresh History</button>
+          </div>
+          <div class="provenance-list" id="provenanceList">
+            <div class="empty-state">No correlated multi-vector threats detected yet. Test via Scanner or simulate attack.</div>
+          </div>
+        </div>
+
+        <div class="section-card">
+          <h2>Live Security Event Ticker (Real-Time WebSocket Feed)</h2>
+          <div class="live-event-stream" id="eventStream">
+            <div class="stream-line system">[SYSTEM] Defense telemetry listener initialized. Awaiting live events...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: QUARANTINE VAULT -->
+      <section class="tab-pane" id="pane-quarantine">
+        <div class="section-card">
+          <div class="card-header-flex">
+            <div>
+              <h2>Quarantine Isolation Vault (mArUnGuard)</h2>
+              <p class="card-sub">Files atomically neutralized, disarmed to .quarantined, and revoked execution privileges.</p>
+            </div>
+            <button class="btn-refresh" id="refreshQuarantineBtn">Refresh Vault</button>
+          </div>
+
+          <div class="table-responsive">
+            <table class="data-table" id="quarantineTable">
+              <thead>
+                <tr>
+                  <th>Quarantine ID</th>
+                  <th>Original Filename</th>
+                  <th>Threat Name</th>
+                  <th>Severity</th>
+                  <th>SHA-256 Digest</th>
+                  <th>Timestamp</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="quarantineTableBody">
+                <tr><td colspan="7" class="loading-td">Scanning vault directory...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: SIGNATURE DATABASE -->
+      <section class="tab-pane" id="pane-signatures">
+        <div class="grid-2-col">
+          <div class="section-card">
+            <h2>Active Threat Signatures</h2>
+            <p class="card-sub">Cryptographic SHA-256 fingerprints utilized by endpoint file monitor ($O(1)$ Hash Set).</p>
+            <div class="table-responsive" style="max-height: 440px; overflow-y: auto;">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Threat Name</th>
+                    <th>Type</th>
+                    <th>Severity</th>
+                    <th>SHA-256 Hash</th>
+                  </tr>
+                </thead>
+                <tbody id="signaturesTableBody">
+                  <tr><td colspan="4" class="loading-td">Loading signatures...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="section-card">
+            <h2>Add Custom Malware Signature</h2>
+            <p class="card-sub">Distribute a new hash rule into the active endpoint defense engine in real time.</p>
+            <form id="addSigForm" class="cyber-form">
+              <div class="form-group">
+                <label>Threat Identifier / Name:</label>
+                <input type="text" id="sigName" placeholder="e.g. Ransomware.WannaCry.VariantB" required>
+              </div>
+              <div class="form-group">
+                <label>Threat Category:</label>
+                <select id="sigType">
+                  <option value="Malware">Malware</option>
+                  <option value="Ransomware">Ransomware</option>
+                  <option value="Trojan">Trojan</option>
+                  <option value="Spyware">Spyware</option>
+                  <option value="TestPayload">Test Payload</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Severity Level:</label>
+                <select id="sigSeverity">
+                  <option value="Critical">Critical</option>
+                  <option value="High">High</option>
+                  <option value="Medium">Medium</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>SHA-256 Digest (64 hex characters):</label>
+                <input type="text" id="sigSha256" placeholder="e.g. ed01ebfbc9eb5bbea545af4d01bf5f1071661840480439c6e5babe8e080e41aa" pattern="[a-fA-F0-9]{64}" required>
+              </div>
+              <button type="submit" class="btn btn-primary">Deploy Signature</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: ML ANALYTICS -->
+      <section class="tab-pane" id="pane-analytics">
+        <div class="analytics-metrics-grid">
+          <div class="metric-card">
+            <span class="m-title">Overall Accuracy</span>
+            <span class="m-val" id="modelAcc">95.03%</span>
+            <span class="m-sub">Holdout Test Set</span>
+          </div>
+          <div class="metric-card">
+            <span class="m-title">Random Forest Trees</span>
+            <span class="m-val">100</span>
+            <span class="m-sub">Max Depth = 30</span>
+          </div>
+          <div class="metric-card">
+            <span class="m-title">Feature Dimensions</span>
+            <span class="m-val">4,012</span>
+            <span class="m-sub">4000 TF-IDF + 12 Lexical</span>
+          </div>
+          <div class="metric-card">
+            <span class="m-title">Inference Latency</span>
+            <span class="m-val">&lt; 20 ms</span>
+            <span class="m-sub">Sub-ms on Whitelist</span>
+          </div>
+        </div>
+
+        <div class="grid-2-col">
+          <div class="section-card">
+            <h2>Per-Class Classification Metrics</h2>
+            <div style="height: 280px;">
+              <canvas id="classMetricsChart"></canvas>
+            </div>
+          </div>
+          <div class="section-card">
+            <h2>Confusion Matrix Heatmap</h2>
+            <div id="confusionMatrixWrap"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: LIVE SCANNER -->
+      <section class="tab-pane" id="pane-scanner">
+        <div class="section-card">
+          <h2>Interactive Threat Diagnostics & Prediction Sandbox</h2>
+          <p class="card-sub">Evaluate arbitrary URLs through the hybrid TF-IDF + Lexical Random Forest pipeline.</p>
+          <div class="scanner-input-bar">
+            <input type="text" id="scanUrlInput" placeholder="Enter URL (e.g. http://paypal-security-update.account-verification.com/login.php)">
+            <button class="btn btn-primary" id="btnRunScan">Analyze Threat</button>
+          </div>
+
+          <div class="quick-examples">
+            <span>Quick Test Samples:</span>
+            <button class="btn-sample" data-sample="https://www.google.com">Google (Benign)</button>
+            <button class="btn-sample" data-sample="http://paypal-security-account.com/login">PayPal Phish (Phishing)</button>
+            <button class="btn-sample" data-sample="http://9779.info/%E5%84%BF%E7%AB%A5%E7%AB%8B%E4%BD%93%E7%BA%B8%E8%B4%B4%E7%94%BB/">Malware Dropper</button>
+            <button class="btn-sample" data-sample="http://www.garage-pirenne.be/index.php?option=com_content&view=article&id=70">Garage Pirenne (Defacement)</button>
+          </div>
+
+          <div class="scan-results-container hidden" id="scanResultsContainer">
+            <div class="results-grid">
+              <div class="result-summary-box">
+                <span class="res-label">CLASSIFICATION VERDICT</span>
+                <span class="res-threat-type" id="resThreatType">PHISHING</span>
+                <div class="res-conf-meter">
+                  <div class="conf-fill" id="resConfFill"></div>
+                </div>
+                <span class="res-conf-text" id="resConfText">Confidence: 94.2%</span>
+                <span class="res-latency" id="resLatency">Inference Latency: 16.4 ms</span>
+              </div>
+
+              <div class="result-probabilities">
+                <h3>Class Probability Distribution</h3>
+                <div id="probBars"></div>
+              </div>
+            </div>
+
+            <div class="lexical-breakdown-card">
+              <h3>Extracted 12 Lexical & Structural Signals</h3>
+              <div class="signals-grid" id="signalsGrid"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js?v=velvet_midnight_permanent_v1"></script>
+</body>
+</html>

@@ -1,0 +1,65 @@
+[
+  {
+    "sha256": "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f",
+    "threat_name": "EICAR-Standard-AV-Test-File",
+    "threat_type": "TestPayload",
+    "severity": "High",
+    "date_added": "2026-01-01"
+  },
+  {
+    "sha256": "44d88612fea8a8f36de82e1278abb02f",
+    "threat_name": "EICAR-MD5-Reference",
+    "threat_type": "TestPayload",
+    "severity": "Low",
+    "date_added": "2026-01-01"
+  },
+  {
+    "sha256": "ed01ebfbc9eb5bbea545af4d01bf5f1071661840480439c6e5babe8e080e41aa",
+    "threat_name": "Ransom.WannaCry.Dropper",
+    "threat_type": "Ransomware",
+    "severity": "Critical",
+    "date_added": "2026-01-15"
+  },
+  {
+    "sha256": "84c82835a5d21bbcf75a61706d8ab549",
+    "threat_name": "Trojan.Emotet.Generic",
+    "threat_type": "Trojan",
+    "severity": "Critical",
+    "date_added": "2026-02-01"
+  },
+  {
+    "sha256": "5e884898da28047151d0e56f8dc6292773603d0d6aabbdd62a11ef721d1542d8",
+    "threat_name": "PasswordStealer.Agent.Tesla",
+    "threat_type": "Spyware",
+    "severity": "High",
+    "date_added": "2026-02-10"
+  },
+  {
+    "sha256": "a3f87b219c0175b28a8d115fa762b95c018274d6b79c091929384756abcdef12",
+    "threat_name": "Custom.Thesis.TestPayload.Alpha",
+    "threat_type": "TestPayload",
+    "severity": "High",
+    "date_added": "2026-11-20"
+  },
+  {
+    "sha256": "92787c71e6efae5ed75bbd6beae91fa0d843394052b84ed270e2851c4754f079",
+    "threat_name": "Trojan.MockThesis.Payload",
+    "threat_type": "Trojan",
+    "severity": "Critical",
+    "date_added": "manual"
+  },
+  {
+    "sha256": "bed8766cd3bc4169a63b74684e1fcb3f77d2b2c2b5d245831241649b8e78ad83",
+    "threat_name": "Trojan.ThesisSimulator.Dropper",
+    "threat_type": "Trojan",
+    "severity": "Critical",
+    "date_added": "manual"
+  },
+  {
+    "sha256": "13db60afb914a2ee9b3649d1947d58046d1a9e9b8e4114d80b1d5c142b4ed7fa",
+    "threat_name": "EICAR-Standard-AV-Test-File",
+    "threat_type": "TestPayload",
+    "severity": "High",
+    "date_added": "manual"
+  }
+]

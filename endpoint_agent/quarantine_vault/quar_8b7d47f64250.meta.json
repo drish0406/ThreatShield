@@ -1,0 +1,15 @@
+{
+  "quarantine_id": "quar_8b7d47f64250",
+  "status": "ISOLATED",
+  "original_path": "C:\\Users\\vatsa\\Downloads\\sample_trojan.exe",
+  "original_filename": "sample_trojan.exe",
+  "quarantined_path": "C:\\Users\\vatsa\\OneDrive\\Desktop\\cyber thesis\\endpoint_agent\\quarantine_vault\\quar_8b7d47f64250_sample_trojan.exe.quarantined",
+  "file_size_bytes": 45,
+  "sha256": "bed8766cd3bc4169a63b74684e1fcb3f77d2b2c2b5d245831241649b8e78ad83",
+  "threat_name": "Trojan.ThesisSimulator.Dropper",
+  "threat_type": "Trojan",
+  "severity": "Critical",
+  "origin_url": "Unknown",
+  "timestamp": "2026-11-24 16:42:18",
+  "iso_timestamp": "2026-11-24T16:42:18Z"
+}

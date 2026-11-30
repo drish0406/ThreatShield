@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Theme Visual Gallery - Cyber Defense Dashboard</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: #050308; color: #f1f5f9; padding: 36px 48px; }
+    h1 { font-size: 26px; font-weight: 800; margin-bottom: 6px; color: #fff; }
+    p.sub { font-size: 14px; color: #94a3b8; margin-bottom: 32px; }
+    .gallery-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 28px; }
+    .theme-card {
+      border-radius: 14px;
+      padding: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .theme-title-bar { display: flex; justify-content: space-between; align-items: center; }
+    .theme-name { font-size: 17px; font-weight: 700; }
+    .palette-swatches { display: flex; gap: 6px; }
+    .swatch { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.2); }
+    .mock-window {
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      height: 230px;
+      display: flex;
+      font-size: 11px;
+    }
+    .mock-sidebar { width: 85px; padding: 12px 8px; display: flex; flex-direction: column; gap: 8px; border-right: 1px solid rgba(255,255,255,0.08); }
+    .mock-logo { font-weight: 700; font-size: 10px; margin-bottom: 8px; }
+    .mock-nav-item { padding: 6px 8px; border-radius: 4px; color: #94a3b8; }
+    .mock-nav-item.active { font-weight: bold; }
+    .mock-body { flex: 1; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .mock-topbar { display: flex; justify-content: space-between; align-items: center; }
+    .mock-card { border-radius: 8px; padding: 10px 12px; border: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; gap: 6px; }
+    .btn-apply {
+      padding: 9px 16px;
+      border-radius: 6px;
+      border: none;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      text-align: center;
+      text-decoration: none;
+      display: inline-block;
+      transition: all 0.2s;
+    }
+
+    /* THEME 1: Velvet Midnight & Soft Lavender */
+    .t1 { background: #07050d; }
+    .t1 .theme-name { color: #c084fc; }
+    .t1 .mock-window { background: #07050d; }
+    .t1 .mock-sidebar { background: #0b0816; border-color: rgba(168,85,247,0.25); }
+    .t1 .mock-logo { color: #fff; }
+    .t1 .mock-nav-item.active { background: rgba(168,85,247,0.15); color: #fff; border-left: 2px solid #a855f7; }
+    .t1 .mock-card { background: rgba(18,14,30,0.85); border-color: rgba(168,85,247,0.22); }
+    .t1 .tag-threat { color: #f87171; background: rgba(239,68,68,0.15); padding: 2px 6px; border-radius: 3px; font-weight: 700; }
+    .t1 .btn-apply { background: linear-gradient(135deg, #7c3aed, #a855f7); color: #fff; }
+
+    /* THEME 2: Monochrome Stealth */
+    .t2 { background: #050505; }
+    .t2 .theme-name { color: #ffffff; }
+    .t2 .mock-window { background: #000000; }
+    .t2 .mock-sidebar { background: #09090b; border-color: #27272a; }
+    .t2 .mock-logo { color: #fff; }
+    .t2 .mock-nav-item.active { background: rgba(124,58,237,0.2); color: #fff; border-left: 2px solid #7c3aed; }
+    .t2 .mock-card { background: #121214; border-color: #27272a; }
+    .t2 .tag-threat { color: #ef4444; background: rgba(220,38,38,0.2); padding: 2px 6px; border-radius: 3px; font-weight: 700; }
+    .t2 .btn-apply { background: #7c3aed; color: #fff; }
+
+    /* THEME 3: Neon Cyber */
+    .t3 { background: #030207; }
+    .t3 .theme-name { color: #f0abfc; }
+    .t3 .mock-window { background: #030207; box-shadow: inset 0 0 20px rgba(147,51,234,0.15); }
+    .t3 .mock-sidebar { background: #070411; border-color: rgba(192,132,252,0.3); }
+    .t3 .mock-logo { color: #c084fc; }
+    .t3 .mock-nav-item.active { background: rgba(192,132,252,0.2); color: #fff; border-left: 2px solid #c084fc; box-shadow: 0 0 10px rgba(192,132,252,0.3); }
+    .t3 .mock-card { background: rgba(20,11,35,0.92); border-color: rgba(192,132,252,0.35); }
+    .t3 .tag-threat { color: #ff6b7e; background: rgba(255,51,75,0.22); padding: 2px 6px; border-radius: 3px; font-weight: 700; }
+    .t3 .btn-apply { background: linear-gradient(135deg, #9333ea, #c084fc); color: #fff; }
+
+    /* THEME 4: Deep Plum */
+    .t4 { background: #0a040d; }
+    .t4 .theme-name { color: #f472b6; }
+    .t4 .mock-window { background: #0a040d; }
+    .t4 .mock-sidebar { background: #110717; border-color: rgba(217,70,239,0.25); }
+    .t4 .mock-logo { color: #fff; }
+    .t4 .mock-nav-item.active { background: rgba(217,70,239,0.2); color: #fff; border-left: 2px solid #d946ef; }
+    .t4 .mock-card { background: rgba(26,14,34,0.9); border-color: rgba(217,70,239,0.28); }
+    .t4 .tag-threat { color: #fb7185; background: rgba(244,63,94,0.2); padding: 2px 6px; border-radius: 3px; font-weight: 700; }
+    .t4 .btn-apply { background: linear-gradient(135deg, #a21caf, #d946ef); color: #fff; }
+  </style>
+</head>
+<body>
+  <h1>🎨 Color Theme Visual Showcase</h1>
+  <p class="sub">Side-by-side visual comparison of the four curated human-crafted color schemes for your defense dashboard.</p>
+
+  <div style="margin-bottom: 32px;">
+    <img src="themes_comparison.jpg" alt="Theme Comparison Mockup" style="width: 100%; max-height: 580px; object-fit: contain; background: #000; border-radius: 12px; border: 1px solid rgba(168,85,247,0.3); box-shadow: 0 12px 36px rgba(0,0,0,0.7);">
+  </div>
+
+  <div class="gallery-grid">
+    <!-- THEME 1 -->
+    <div class="theme-card t1">
+      <div class="theme-title-bar">
+        <span class="theme-name">1. Velvet Midnight & Soft Lavender</span>
+        <div class="palette-swatches">
+          <div class="swatch" style="background: #07050d;"></div>
+          <div class="swatch" style="background: #a855f7;"></div>
+          <div class="swatch" style="background: #ef4444;"></div>
+          <div class="swatch" style="background: #94a3b8;"></div>
+          <div class="swatch" style="background: #ffffff;"></div>
+        </div>
+      </div>
+      <div class="mock-window">
+        <div class="mock-sidebar">
+          <div class="mock-logo">SHIELD ML</div>
+          <div class="mock-nav-item active">Live Feed</div>
+          <div class="mock-nav-item">Quarantine</div>
+          <div class="mock-nav-item">Signatures</div>
+        </div>
+        <div class="mock-body">
+          <div class="mock-topbar">
+            <strong>Threat Provenance</strong>
+            <span style="color: #c084fc;">● Monitoring</span>
+          </div>
+          <div class="mock-card">
+            <div style="display: flex; justify-content: space-between;">
+              <span>dropper.exe</span>
+              <span class="tag-threat">QUARANTINED</span>
+            </div>
+            <span style="color: #94a3b8;">URL: http://c2-malware.ru/payload</span>
+          </div>
+        </div>
+      </div>
+      <button class="btn-apply" onclick="selectTheme('theme-1')">Activate Theme 1 on Live Dashboard</button>
+    </div>
+
+    <!-- THEME 2 -->
+    <div class="theme-card t2">
+      <div class="theme-title-bar">
+        <span class="theme-name">2. Monochrome Stealth</span>
+        <div class="palette-swatches">
+          <div class="swatch" style="background: #000000;"></div>
+          <div class="swatch" style="background: #7c3aed;"></div>
+          <div class="swatch" style="background: #dc2626;"></div>
+          <div class="swatch" style="background: #71717a;"></div>
+          <div class="swatch" style="background: #ffffff;"></div>
+        </div>
+      </div>
+      <div class="mock-window">
+        <div class="mock-sidebar">
+          <div class="mock-logo">SHIELD ML</div>
+          <div class="mock-nav-item active">Live Feed</div>
+          <div class="mock-nav-item">Quarantine</div>
+          <div class="mock-nav-item">Signatures</div>
+        </div>
+        <div class="mock-body">
+          <div class="mock-topbar">
+            <strong>Threat Provenance</strong>
+            <span style="color: #7c3aed;">● Monitoring</span>
+          </div>
+          <div class="mock-card">
+            <div style="display: flex; justify-content: space-between;">
+              <span>dropper.exe</span>
+              <span class="tag-threat">QUARANTINED</span>
+            </div>
+            <span style="color: #71717a;">URL: http://c2-malware.ru/payload</span>
+          </div>
+        </div>
+      </div>
+      <button class="btn-apply" onclick="selectTheme('theme-2')">Activate Theme 2 on Live Dashboard</button>
+    </div>
+
+    <!-- THEME 3 -->
+    <div class="theme-card t3">
+      <div class="theme-title-bar">
+        <span class="theme-name">3. Neon Cyber-Obsidian</span>
+        <div class="palette-swatches">
+          <div class="swatch" style="background: #030207;"></div>
+          <div class="swatch" style="background: #c084fc;"></div>
+          <div class="swatch" style="background: #ff334b;"></div>
+          <div class="swatch" style="background: #cbd5e1;"></div>
+          <div class="swatch" style="background: #ffffff;"></div>
+        </div>
+      </div>
+      <div class="mock-window">
+        <div class="mock-sidebar">
+          <div class="mock-logo">SHIELD ML</div>
+          <div class="mock-nav-item active">Live Feed</div>
+          <div class="mock-nav-item">Quarantine</div>
+          <div class="mock-nav-item">Signatures</div>
+        </div>
+        <div class="mock-body">
+          <div class="mock-topbar">
+            <strong>Threat Provenance</strong>
+            <span style="color: #f0abfc;">● Monitoring</span>
+          </div>
+          <div class="mock-card">
+            <div style="display: flex; justify-content: space-between;">
+              <span>dropper.exe</span>
+              <span class="tag-threat">QUARANTINED</span>
+            </div>
+            <span style="color: #cbd5e1;">URL: http://c2-malware.ru/payload</span>
+          </div>
+        </div>
+      </div>
+      <button class="btn-apply" onclick="selectTheme('theme-3')">Activate Theme 3 on Live Dashboard</button>
+    </div>
+
+    <!-- THEME 4 -->
+    <div class="theme-card t4">
+      <div class="theme-title-bar">
+        <span class="theme-name">4. Deep Plum & Charcoal</span>
+        <div class="palette-swatches">
+          <div class="swatch" style="background: #0a040d;"></div>
+          <div class="swatch" style="background: #d946ef;"></div>
+          <div class="swatch" style="background: #f43f5e;"></div>
+          <div class="swatch" style="background: #94a3b8;"></div>
+          <div class="swatch" style="background: #ffffff;"></div>
+        </div>
+      </div>
+      <div class="mock-window">
+        <div class="mock-sidebar">
+          <div class="mock-logo">SHIELD ML</div>
+          <div class="mock-nav-item active">Live Feed</div>
+          <div class="mock-nav-item">Quarantine</div>
+          <div class="mock-nav-item">Signatures</div>
+        </div>
+        <div class="mock-body">
+          <div class="mock-topbar">
+            <strong>Threat Provenance</strong>
+            <span style="color: #f472b6;">● Monitoring</span>
+          </div>
+          <div class="mock-card">
+            <div style="display: flex; justify-content: space-between;">
+              <span>dropper.exe</span>
+              <span class="tag-threat">QUARANTINED</span>
+            </div>
+            <span style="color: #94a3b8;">URL: http://c2-malware.ru/payload</span>
+          </div>
+        </div>
+      </div>
+      <button class="btn-apply" onclick="selectTheme('theme-4')">Activate Theme 4 on Live Dashboard</button>
+    </div>
+  </div>
+
+  <script>
+    function selectTheme(t) {
+      localStorage.setItem('dashboardTheme', t);
+      window.location.href = '/dashboard/';
+    }
+  </script>
+</body>
+</html>
