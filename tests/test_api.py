@@ -63,6 +63,14 @@ class TestDefenseAPI(unittest.TestCase):
         self.assertIn("classification_report", metrics)
         self.assertGreater(metrics["accuracy"], 0.8)
 
+    def test_proxy_status_endpoint(self):
+        res = self.client.get("/api/v1/proxy/status")
+        self.assertEqual(res.status_code, 200)
+        data = res.json()
+        self.assertIn("listen_address", data)
+        self.assertIn("requests_inspected", data)
+        self.assertIn("threats_blocked", data)
+
 
 if __name__ == "__main__":
     unittest.main()

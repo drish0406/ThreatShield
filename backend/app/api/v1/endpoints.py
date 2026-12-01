@@ -40,6 +40,13 @@ router = APIRouter()
 predictor = URLThreatPredictor(models_dir=settings.MODELS_DIR)
 quarantine_mgr = QuarantineManager(vault_dir=settings.QUARANTINE_DIR)
 signature_db = SignatureDatabase(local_path=settings.SIGNATURES_FILE)
+_inspection_proxy = None
+
+
+def set_inspection_proxy(proxy_instance: Any) -> None:
+    """Registers the active system-wide inspection proxy singleton."""
+    global _inspection_proxy
+    _inspection_proxy = proxy_instance
 
 
 @router.get("/health")
@@ -48,7 +55,23 @@ def api_health():
         "status": "healthy",
         "model_loaded": predictor.is_loaded,
         "signatures_count": len(signature_db._hash_set),
+        "proxy_running": bool(_inspection_proxy and _inspection_proxy.running),
     }
+
+
+@router.get("/proxy/status")
+def proxy_status() -> Dict[str, Any]:
+    """Returns live statistics for the system-wide HTTP/HTTPS inspection proxy."""
+    if _inspection_proxy is None:
+        return {
+            "running": False,
+            "listen_address": f"{settings.PROXY_HOST}:{settings.PROXY_PORT}",
+            "block_threshold": settings.THREAT_BLOCK_THRESHOLD,
+            "requests_inspected": 0,
+            "threats_blocked": 0,
+            "started_at": None,
+        }
+    return _inspection_proxy.status_snapshot()
 
 
 # ==========================================

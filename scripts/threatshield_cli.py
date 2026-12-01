@@ -49,7 +49,8 @@ class ThreatShieldCLI:
         print("  [3]  Live URL Threat Scanner with Explainable AI (XAI) & MITRE ATT&CK")
         print("  [4]  Quarantine Isolation Vault Inspector (Forensic Sidecar Metadata)")
         print("  [5]  Launch Standalone Host Antivirus Desktop GUI (mArUnGuard Tkinter)")
-        print("  [6]  Start Full Platform Background Services (FastAPI + Watchdog Daemon)")
+        print("  [6]  Start Full Platform Background Services (FastAPI + Proxy + Watchdog)")
+        print("  [7]  Windows Host-Level Integration Manager (Auto-Start, Explorer Menu, Proxy)")
         print("  [0]  Exit")
         print("-" * 76)
 
@@ -169,14 +170,49 @@ class ThreatShieldCLI:
         print("[+] Services launched in background:")
         print("    - REST API Gateway & Swagger Docs: http://127.0.0.1:8000/docs")
         print("    - SecOps Telemetry Dashboard:      http://127.0.0.1:8000/dashboard/")
-        print("    - Endpoint Watchdog Monitor:       Monitoring ~/Downloads")
+        print("    - System-Wide Inspection Proxy:    http://127.0.0.1:8888")
+        print("    - Multi-Path Endpoint Daemon:      Monitoring Downloads, Desktop, Documents & Temp")
         time.sleep(1)
+
+    def manage_host_integration(self):
+        ps_script = os.path.join(PROJECT_ROOT, "scripts", "windows_host_integration.ps1")
+        while True:
+            print("\n" + "=" * 76)
+            print("  WINDOWS HOST-LEVEL INTEGRATION MANAGER")
+            print("=" * 76)
+            subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ps_script, "-Status"])
+            print("Actions:")
+            print("  [1] Install All Host Integrations (Auto-Start + Explorer Menu + System Proxy)")
+            print("  [2] Install Windows Logon Auto-Start Service Only")
+            print("  [3] Register Explorer Right-Click Menu ('Scan with ThreatShield')")
+            print("  [4] Enable System-Wide Inspection Proxy (127.0.0.1:8888)")
+            print("  [5] Disable System-Wide Proxy")
+            print("  [6] Uninstall All Host Integrations")
+            print("  [0] Return to Main Menu")
+            sub = input("Select host action [0-6]: ").strip()
+
+            flag_map = {
+                "1": "-InstallAll",
+                "2": "-InstallService",
+                "3": "-InstallContextMenu",
+                "4": "-EnableProxy",
+                "5": "-DisableProxy",
+                "6": "-UninstallAll",
+            }
+            if sub == "0" or not sub:
+                break
+            flag = flag_map.get(sub)
+            if flag:
+                subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ps_script, flag])
+                input("\nPress Enter to continue...")
+            else:
+                print("[-] Invalid option.")
 
     def run(self):
         while True:
             self.print_banner()
             self.print_menu()
-            choice = input("Select an option [0-6]: ").strip()
+            choice = input("Select an option [0-7]: ").strip()
 
             if choice == "1":
                 self.run_e2e_simulation()
@@ -190,11 +226,13 @@ class ThreatShieldCLI:
                 self.launch_av_gui()
             elif choice == "6":
                 self.start_full_platform()
+            elif choice == "7":
+                self.manage_host_integration()
             elif choice == "0":
                 print("\n[+] Exiting ThreatShield. Keep your endpoints secure!\n")
                 break
             else:
-                print("\n[-] Invalid selection. Please enter a number between 0 and 6.")
+                print("\n[-] Invalid selection. Please enter a number between 0 and 7.")
 
 
 def main():

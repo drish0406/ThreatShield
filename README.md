@@ -159,14 +159,22 @@ This single menu allows you to:
 - Launch the standalone Tkinter antivirus GUI (`mArUnGuard`).
 - Launch full platform background services.
 
-### 4. Running the Full Defense Platform
-To run the background API and real-time endpoint monitor directly:
+### 4. Running the Full Defense Platform & Host-Level Integration
+To run the background API, system-wide inspection proxy, and multi-path endpoint monitor:
 ```bash
 python run_system.py
 ```
 - **SecOps Dashboard:** [http://127.0.0.1:8000/dashboard/](http://127.0.0.1:8000/dashboard/)
 - **Swagger REST API Docs:** [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
-- **Host Endpoint Daemon:** Automatically watches your `~/Downloads` folder.
+- **System-Wide Inspection Proxy:** `http://127.0.0.1:8888` (inspects HTTP & HTTPS CONNECT across browsers/CLI apps)
+- **Host Endpoint Daemon:** Monitors `~/Downloads`, `~/Desktop`, `~/Documents`, and `%TEMP%` with automatic live signature sync and Windows toast notifications.
+
+To register native Windows OS hooks (auto-start Scheduled Task, Explorer right-click `"Scan with ThreatShield"`, and system-wide proxy):
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/windows_host_integration.ps1 -Status
+powershell -ExecutionPolicy Bypass -File scripts/windows_host_integration.ps1 -InstallAll
+```
+*(Or manage interactively via Option `[7]` in `python scripts/threatshield_cli.py`.)*
 
 ### 5. Loading the Chrome Extension (`MalGuard`)
 1. Open Google Chrome and navigate to `chrome://extensions/`.

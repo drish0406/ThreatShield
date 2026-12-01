@@ -27,6 +27,12 @@ class Settings(BaseModel):
     # Correlation Window Settings (seconds)
     CORRELATION_WINDOW_SECONDS: float = 60.0
 
+    # System-Wide Inspection Proxy Settings
+    PROXY_ENABLED: bool = True
+    PROXY_HOST: str = "127.0.0.1"
+    PROXY_PORT: int = 8888
+    THREAT_BLOCK_THRESHOLD: float = 0.70
+
     # CORS Allowed Origins
     CORS_ORIGINS: list[str] = ["*"]
 

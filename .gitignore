@@ -35,4 +35,5 @@ data/dataset_2.csv
 backend/data/logs/*.jsonl
 backend/data/logs/*.log
 !backend/data/logs/.gitkeep
+tests/tmp_*/
 *.tmp
