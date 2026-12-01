@@ -8,22 +8,22 @@
 ### Primary Research Question
 > *How effectively can an integrated multi-vector defense pipeline—unifying machine learning-driven URL classification with real-time host-based file monitoring and automated quarantine—mitigate end-to-end payload delivery and reduce false-positive rates compared to isolated security controls?*
 
-### Unified System Layers Addressed in This Report
-1. **Web Threat & Inspection Layer (`MalGuard` Extension + System Inspection Proxy):** Intercepts navigation requests at both the browser edge (`chrome.webNavigation.onBeforeNavigate`) and the system-wide HTTP/HTTPS proxy (`127.0.0.1:8888`), extracts 4,000 character n-gram TF-IDF features alongside 12 lexical signals, classifies URLs with a balanced Random Forest model, and translates predictions into human-readable forensic explanations mapped to MITRE ATT&CK.
-2. **Host Endpoint Monitoring & Isolation Layer (`mArUnGuard` Agent):** Monitors high-risk host directories (`~/Downloads`, `~/Desktop`, `~/Documents`, and `%TEMP%`) in real time, computes streaming SHA-256 digests in 4 KB chunks, hot-syncs definitions every 10 seconds, isolates matched payloads atomically into `quarantine_vault/`, strips permissions (`0o400`), verifies post-move dual-hash integrity, and integrates into Windows via native toast alerts, Explorer right-click scanning, and logon auto-start.
-3. **Cross-Layer Correlation & Audit Layer (`CrossLayerCorrelationEngine`):** Bridges the semantic gap between browser/proxy telemetry and host quarantine actions using a sliding temporal window ($\Delta t \le 60\text{s}$), producing cryptographically hashed provenance records (`ThreatProvenanceRecord`) and streaming live events over WebSockets to the Velvet Midnight SecOps dashboard.
+### System Components Unified in This Report
+1. **Web Threat Layer (`MalGuard` Chrome MV3 Extension & Host Inspection Proxy):** Intercepts browser navigation requests (`chrome.webNavigation.onBeforeNavigate`) and system-wide HTTP/HTTPS traffic (`127.0.0.1:8888`), extracts character-level TF-IDF and 12 lexical/entropy features, and routes queries to a FastAPI ML inference service before malicious content can be delivered.
+2. **Host Endpoint Monitoring & Isolation Layer (`mArUnGuard` Agent):** Continuously monitors user directories (`Downloads`, `Desktop`, `Documents`, and `Temp`) via OS filesystem events (`watchdog`), computes memory-bounded 4 KB chunked SHA-256 digests, checks signatures in $O(1)$ time, atomically moves matched payloads into an isolation vault (`0o400` permissions, `.quarantined` extension), writes forensic `.meta.json` sidecars, and raises native Windows alerts.
+3. **Cross-Layer Correlation & Audit Layer (Unified Defense Backend):** Links browser navigation/download telemetry (`web_events.jsonl`, `url_classification.log`) with host file scan and quarantine records (`host_events.jsonl`, `av_log.txt`) across a configurable sliding time window ($\Delta t \le 60\text{s}$), producing tamper-evident forensic provenance chains and real-time SecOps dashboard streams.
 
 ---
 
 ## Abstract / Synopsis
 
-Most personal and small-enterprise environments still defend endpoints through disconnected tools. A browser filter or URL classifier looks at links in isolation, deciding whether a page looks suspicious without knowing whether a file later lands in the user's download folder. On the local machine, a signature-based antivirus watches files on disk without knowing which website or redirect chain delivered them. When an obfuscated link slips past the browser, or when an analyst needs to trace how a quarantined binary arrived on disk, that missing link between web ingress and host impact slows down response and weakens forensic confidence.
+Modern endpoint threats rarely operate within a single boundary. A typical attack starts on the web—through a spoofed login link, compromised website, or drive-by download—and finishes on the local filesystem when a dropped executable lands on disk. Yet traditional defenses still treat these stages separately: web filters inspect URLs without knowing whether a file was later written to disk, and host antivirus scanners isolate files without preserving where those files came from. **ThreatShield** addresses this gap by combining web-layer machine learning classification, real-time host-based file quarantine, and automated temporal provenance correlation inside one unified platform.
 
-**ThreatShield** addresses that operational silo by unifying web-layer threat classification and host-layer file quarantine inside a single real-time pipeline. At the web perimeter, incoming URLs—captured either by the **MalGuard** Chrome Manifest V3 extension or by a lightweight asyncio **ThreatInspectionProxy** (`127.0.0.1:8888`)—are evaluated by a FastAPI inference service (`127.0.0.1:8000`). Rather than relying on static blacklists alone, the ML engine pairs a 4,000-feature character n-gram TF-IDF representation (3–5 grams) with 12 structural and lexical metrics—including Shannon entropy, subdomain depth, numeric density, and IP-host flags—inside a 100-tree `RandomForestClassifier` trained on 100,000 stratified, protocol-normalized URLs across four classes (`benign`, `defacement`, `malware`, and `phishing`). An accompanying Explainable AI module (`URLExplainer`) translates numerical model decisions into plain-language forensic summaries and MITRE ATT&CK technique tags, while a fast-path trusted-domain whitelist keeps latency under 0.3 ms for verified internet authorities.
+At the web layer (`MalGuard` and the system-wide inspection proxy), URLs are normalized to remove protocol and `www.` skew, then converted into a **4,012-dimensional hybrid feature vector** combining 4,000 character n-gram TF-IDF features (3–5 character windows with sublinear term scaling) and 12 structural and statistical metrics, including Shannon entropy, domain/path depth, digit ratios, and raw IP detection. A 100-tree **Random Forest classifier** (`max_depth=30`, balanced class weights) separates traffic across four classes—`benign`, `phishing`, `malware`, and `defacement`—backed by an Explainable AI diagnostics module (`URLExplainer`) and MITRE ATT&CK technique tagging. A FastAPI backend (`127.0.0.1:8000`) delivers real-time inference at a median latency of **17.05 ms** (and under 0.3 ms on trusted root domains), while achieving **99.48% precision on malware URLs** and **95.07% precision on defacement URLs** across a 20,000-URL holdout evaluation set.
 
-When traffic is permitted or a download is triggered by the browser, the **mArUnGuard** endpoint daemon monitors user drop zones (`Downloads`, `Desktop`, `Documents`, and `Temp`) using OS filesystem events (`watchdog`). Any newly created or finalized binary is hashed in constant-memory 4 KB streams using SHA-256 and checked in $O(1)$ time against an in-memory signature set synchronized automatically with the central server. Matched files are immediately relocated to a protected `quarantine_vault/`, renamed with a `.quarantined` suffix, restricted to read-only permissions (`0o400`), re-verified post-move using dual SHA-256 and MD5 hashing to defeat Time-of-Check to Time-of-Use (TOCTOU) tampering, and documented in `.meta.json` forensic sidecars. Finally, the temporal correlation engine matches host quarantine events back to web download triggers within a 60-second window, generating tamper-evident provenance chains broadcast live to a SecOps dashboard.
+At the host layer (`mArUnGuard`), the prototype evolved beyond manual scanning into a real-time multi-directory daemon powered by `watchdog`, paired with an on-demand Windows Explorer right-click scanner (`context_scan.py`) and a standalone Tkinter desktop interface (`av_gui.py`). Incoming files are hashed in 4,096-byte streams to keep memory overhead bounded under 12 MB at a measured throughput of **561.88 MB/s**. Confirmed threats are moved atomically to an isolated quarantine vault, stripped of execution rights, verified via post-move dual hashing (SHA-256 and MD5), and logged alongside remote signature updates pulled dynamically from the central API.
 
-Empirical evaluation on a 20,000-URL unseen holdout split confirms **83.33% overall 4-class accuracy** even after eliminating HTTP/HTTPS protocol distribution bias, with **99.48% malware precision** and **95.07% defacement precision**. Inference averages **17.53 ms** (median 17.05 ms), streaming SHA-256 hashing sustains **561.88 MB/s** under a `<12 MB` memory footprint, and all automated unit and end-to-end attack simulations pass with full restoration support for false positives.
+Finally, a sliding-window correlation engine bridges browser download triggers and host quarantine events, establishing cryptographically verifiable provenance chains (`prov_...`) and broadcasting live telemetry over WebSockets to a dedicated SecOps monitoring hub. All end-to-end attack simulation scenarios—pre-delivery web blocking, payload dropper isolation with cross-layer attribution, and false-positive restoration—alongside unit and proxy integration suites execute and pass reliably, demonstrating how coordinated browser, proxy, and endpoint defenses outperform isolated tools in both visibility and operational response.
 
 ---
 
@@ -31,276 +31,259 @@ Empirical evaluation on a 20,000-URL unseen holdout split confirms **83.33% over
 
 ### 1.1 Technical Motivation
 
-Modern web compromises rarely unfold in a single step. An attack typically begins with a deceptive link—sent over email, chat, or search poisoning—that redirects a user through an obfuscated URL to download an executable dropper, script, or archive onto the local filesystem. Yet security controls at the browser and at the operating system almost always operate blind to each other.
+#### Web Threat Vector (`MalGuard` & Host Proxy)
+Web links remain the primary entry point for credential theft, drive-by malware delivery, and website defacement. Legacy defenses depend heavily on static blocklists and manually curated regular-expression rules. While blocklists block previously cataloged domains cleanly, they struggle against fast-flux infrastructure, freshly registered lookalike domains, shortened URLs, and automated evasion tactics that rotate endpoints faster than threat feeds can synchronize.
 
-On the web side, static URL blacklists and hand-maintained regex filters lag behind adversaries who rotate domains, abuse free hosting subdomains, and spin up short-lived phishing kits faster than blocklists can be curated. Supervised machine learning offers a practical alternative because character-level n-grams and structural URL metrics generalize to newly registered malicious domains. However, academic URL classifiers frequently break in real deployments for two practical reasons: first, models trained without URL normalization accidentally memorize whether training samples started with `http://` versus `https://` rather than true lexical risk; second, black-box confidence scores rarely explain to a user or analyst *why* a link was flagged.
+Machine learning offers a practical alternative because statistical patterns in character sequences and URL structure often persist even when domain names change. However, deploying ML in a live browsing path introduces strict engineering constraints: classification must finish quickly enough that normal browsing is not noticeably delayed, malformed or adversarial URLs (such as bracketed IPv6 tricks or percent-encoded payloads) must not crash the parser, and analysts or users need human-readable reasons for why a site was blocked rather than an opaque binary label.
 
-On the host side, cryptographic signature scanning remains indispensable because SHA-256 matching runs quickly, uses minimal CPU, and carries an almost zero false-positive rate on verified malware hashes. Still, signature scanning alone carries well-known operational constraints: databases go stale without automated synchronization, quarantine routines must disarm binaries safely without causing filesystem corruption or losing original path metadata for false-positive recovery, and local scans rarely preserve the originating URL that dropped the threat.
+#### Endpoint Host Vector (`mArUnGuard` Antivirus & Quarantine Engine)
+Once a file reaches a local workstation—either because a user bypassed a warning, used a non-browser client, or downloaded an archive from a compromised legitimate site—perimeter URL filtering can no longer stop execution. At that point, host-based endpoint detection takes over. Cryptographic hashing (specifically **SHA-256**) acts as a deterministic file fingerprint: identical contents always generate the same 64-character hexadecimal digest, whereas altering a single byte produces a completely different hash.
 
-ThreatShield grew out of a straightforward engineering goal: instead of treating the URL classifier and the endpoint antivirus as two separate assignments, bind them together into one cohesive defensive loop—from pre-handshake URL scoring to real-time host isolation and end-to-end attack attribution.
+Because exact hash comparison relies on $O(1)$ set lookups rather than deep behavioral tracing, signature scanning carries low CPU overhead and minimal false positives for known threats. Still, building an effective host agent requires solving three practical engineering problems:
+1. **Continuous Real-Time Interception & Lock Resilience:** Browsers create temporary `.crdownload` or `.tmp` files and hold file locks while writing payloads. A host monitor must track both file creation and atomic rename events while safely retrying locked handles.
+2. **Safe Memory-Bounded Hashing & Quarantine Isolation:** Reading an entire multi-gigabyte installer into RAM can stall a workstation. Files must be hashed in fixed chunks (4 KB), moved atomically into a restricted vault, disarmed so they cannot be accidentally launched, and preserved with metadata so false positives can be safely restored instead of permanently destroyed.
+3. **Cross-Layer Blindness:** Even when a traditional host antivirus quarantines a dropper successfully, the security operator often has no record of which webpage or download trigger delivered that binary. Linking the browser event to the host file event closes this forensic gap.
 
-### 1.2 Social & Operational Motivation
+### 1.2 Social Motivation
+Everyday banking, education, healthcare, and public administration now depend on continuous web access. When phishing links or malware droppers succeed, the impact extends beyond technical metrics to financial fraud, stolen personal records, encrypted family or institutional documents, and disrupted essential services. Attackers frequently exploit non-technical users through urgency, visual brand impersonation, and deceptive links.
 
-Cybersecurity failures hit ordinary people and small organizations hardest. Phishing links imitate familiar banking, university, and delivery portals, disproportionately affecting students, elderly users, and staff working outside heavily staffed Security Operations Centers (SOCs). Meanwhile, drive-by malware droppers exploit a simple human habit: clicking a link and letting a file land quietly in `Downloads` where a later double-click triggers execution.
-
-Closed commercial security suites hide how these protections work behind opaque prompts. Building an open, inspectable system that explains its verdicts in plain English ("Elevated Shannon Entropy suggests a generated domain", "3 nested subdomains imitating brand infrastructure"), notifies the user immediately when a dropped payload is quarantined, and lets them inspect or safely restore false positives bridges both the operational defense gap and the educational transparency gap.
+From an academic and educational perspective, commercial security suites operate largely as closed black boxes: users see a warning banner or a generic "threat removed" notice without understanding how URLs are scored, how files are fingerprinted, or why keeping signature definitions synchronized matters. Building an open, modular, inspectable system bridges this divide. It protects endpoints practically while giving students, instructors, and security analysts hands-on visibility into every stage of an attack chain—from URL feature extraction and entropy analysis to SHA-256 vault isolation and restoration.
 
 ---
 
-## Chapter 2: Aim, Objectives, Problem Identification & Project Scope
+## Chapter 2: Problems, Aims, Objectives, and Project Scope
 
 ### 2.1 Aim
-To design, implement, and empirically evaluate an integrated, real-time endpoint defense platform (**ThreatShield**) that bridges pre-delivery machine learning web-threat detection with real-time host-based SHA-256 quarantine and automated cross-layer attack provenance attribution.
+The aim of this work is to design, implement, and empirically validate **ThreatShield**—an integrated, real-time multi-vector endpoint defense platform that pairs low-latency machine learning web-threat detection with real-time host-based SHA-256 file quarantine and automated cross-layer provenance attribution.
 
 ### 2.2 Objectives
-1. **Multi-Class Web-Threat Classification:** Build a reproducible preprocessing and training pipeline (`ml_engine/src/train.py`) combining character TF-IDF n-grams and 12 lexical signals to classify URLs across `benign`, `defacement`, `malware`, and `phishing` categories after stripping protocol/www bias.
-2. **Low-Latency Enforcement Beyond a Single Browser:** Expose predictions via a FastAPI REST gateway (`127.0.0.1:8000`), enforce pre-navigation blocking in Chrome via Manifest V3 (`MalGuard`), and extend coverage system-wide through an asyncio forward HTTP/HTTPS inspection proxy (`127.0.0.1:8888`).
-3. **Explainable Security Decisions (XAI):** Translate raw classifier outputs into human-interpretable structural signals and standardized MITRE ATT&CK techniques (`ml_engine/src/explainer.py`).
-4. **Memory-Safe Real-Time Host Quarantine & OS Integration:** Implement a multi-directory `watchdog` endpoint agent (`mArUnGuard`) using 4 KB chunked SHA-256 hashing, $O(1)$ signature lookup, live 10-second rule synchronization, atomic `.quarantined` isolation (`0o400`) with post-move TOCTOU verification, Windows toast notifications, Explorer right-click scanning, and logon background service registration.
-5. **Cross-Layer Provenance & SecOps Visibility:** Correlate browser/proxy web events with host quarantine events within a configurable $\Delta t \le 60\text{s}$ sliding window and stream live telemetry over WebSockets to a unified SecOps dashboard.
+1. **Multi-Class ML Web Classifier:** Preprocess large-scale labeled URL data using protocol normalization and balanced sampling, combining character n-gram TF-IDF vectors with 12 structural/lexical signals inside a Random Forest ensemble distinguishing `benign`, `phishing`, `malware`, and `defacement` traffic.
+2. **Real-Time Browser & System-Wide Web Enforcement:** Deploy the classifier behind a high-speed FastAPI service consumed both by a Chrome Manifest V3 extension (`MalGuard`) and an optional system-wide HTTP/HTTPS (`CONNECT`) local inspection proxy.
+3. **Host Filesystem Monitoring & Safe Quarantine:** Build a multi-directory real-time endpoint daemon (`mArUnGuard`) alongside an Explorer right-click scanner and Tkinter GUI capable of 4 KB chunked SHA-256 hashing, $O(1)$ signature matching, atomic quarantine with `.quarantined` disarmament, permission locking (`0o400`), live signature hot-sync, and false-positive restoration.
+4. **Explainable Correlation & SecOps Observability:** Implement a sliding-window correlation service that ties web download events to host quarantine actions, attaches MITRE ATT&CK mappings and human-readable XAI diagnostics, and streams alerts live over WebSockets to a unified SecOps dashboard.
 
 ### 2.3 Problem Identification
-1. **Siloed Perimeter & Host Telemetry:** Web filters do not monitor whether allowed or bypassed URLs drop executables locally, while local AV scanners cannot attribute quarantined binaries back to their originating web vector.
-2. **Protocol-Bias Fragility in Academic URL Models:** Raw Kaggle URL datasets often correlate `https://` disproportionately with benign sites and bare strings with specific classes; models trained without normalization degrade sharply on real HTTPS phishing links.
-3. **Static Stale Signature Stores:** User-space AV prototypes that read a local signature list once at startup miss freshly pushed threat intelligence unless hot-reloading is built into the daemon loop.
-4. **Operational Opacity & High Friction:** Security tools without natural-language explanations, simple restoration workflows, or native OS entrypoints struggle during analyst triage and user adoption.
+Isolated security tools create three interconnected weaknesses in academic prototypes and smaller operational environments:
+- **Perimeter Blindness:** Browser URL classifiers focus strictly on pre-navigation links; once a download begins or originates from a compromised trusted host, the web classifier loses visibility over what touches disk.
+- **Host Isolation Without Provenance:** Local signature scanners catch known hashes after download, yet operate with no knowledge of the originating URL or ML risk score that preceded the file write.
+- **Educational & Operational Fragmentation:** Many student and research prototypes evaluate offline datasets in Jupyter notebooks or rely on manual file scans without real-time directory watchers, structured audit logs, safe restoration workflows, or Windows host integration.
 
 ### 2.4 Project Scope
 
-#### In-Scope Capabilities (Implemented & Verified)
-* **Web Vector Layer (`extension_malguard/` + `proxy_service.py`):**
-  * Chrome Manifest V3 service worker intercepting `onBeforeNavigate` and `downloads.onCreated`, blocking threats above `0.70` confidence via `pages/blocked.html`, and tracking user bypasses/whitelists.
-  * System-wide local HTTP and HTTPS `CONNECT` inspection proxy (`127.0.0.1:8888`) enabling non-Chrome browsers and CLI clients (`curl`, PowerShell) to pass through the same ML engine and `403 Forbidden` enforcement.
-* **Machine Learning & Explainability Layer (`ml_engine/`):**
-  * Balanced 100,000-URL training pipeline (`25,000` per class from `data/dataset_2.csv`) producing serialized `joblib` artifacts and `model_metrics.json`.
-  * Real-time predictor (`URLThreatPredictor`) with trusted-root fast-path bypass and `URLExplainer` forensic signal + MITRE ATT&CK generation.
-* **Host Endpoint & Windows OS Integration (`endpoint_agent/` + `scripts/windows_host_integration.ps1`):**
-  * Real-time multi-path `watchdog` monitoring across `~/Downloads`, `~/Desktop`, `~/Documents`, and `%TEMP%` with event debouncing and self-exclusion guards.
-  * 4 KB streaming SHA-256 hashing, $O(1)$ signature lookup, automatic 10-second local + remote signature synchronization, atomic vault quarantine with `0o400` lock and post-move SHA-256/MD5 integrity verification, safe restore, and permanent deletion.
-  * Native Windows toast alerts (`host_alert.py`), Explorer right-click `"Scan with ThreatShield"` (`context_scan.py`), silent logon Scheduled Task (`run_system.py --headless`), Windows `WinInet` system proxy toggling, standalone Tkinter desktop GUI (`av_gui.py`), and an interactive terminal demonstration CLI (`threatshield_cli.py`).
-* **Correlation & Telemetry Hub (`backend/` + `frontend_dashboard/`):**
-  * FastAPI REST API + WebSocket stream (`/api/v1/ws/telemetry`), sliding-window provenance attribution (`correlation_service.py`) with SHA-256 forensic chain hashes, and a Velvet Midnight SecOps web dashboard.
+#### In-Scope Capabilities (Fully Implemented)
+1. **Web-Layer Interception & Scoring (`ml_engine/` & `extension_malguard/`):**
+   - Protocol-normalized hybrid feature pipeline (4,000 char TF-IDF features + 12 lexical/entropy metrics).
+   - Trusted authority domain fast-path whitelist bypass (`<0.3 ms` latency).
+   - Chrome Manifest V3 service worker intercepting top-frame navigations (`webNavigation.onBeforeNavigate`) and download triggers (`downloads.onCreated`), redirecting malicious URLs (`confidence >= 0.70`) to an informative block screen (`blocked.html`).
+   - Explainable AI (`URLExplainer`) and MITRE ATT&CK tagging (`T1566.002`, `T1189`, `T1105`, `T1027`, `T1204.002`).
+2. **Host-Level Endpoint Defense (`endpoint_agent/` & `scripts/windows_host_integration.ps1`):**
+   - Real-time multi-directory `watchdog` daemon watching `~/Downloads`, `~/Desktop`, `~/Documents`, and `%TEMP%` with automatic path exclusions, event debouncing, and 10-second live signature hot-sync against `GET /api/v1/signatures`.
+   - Streaming 4,096-byte SHA-256 hasher with file-lock retry handling and $O(1)$ in-memory signature lookup.
+   - Atomic quarantine vault relocation, read-only permission revocation (`chmod 0o400`), post-move dual-hash integrity verification (SHA-256 + MD5), forensic `.meta.json` sidecar generation, safe restoration, and permanent purge.
+   - Windows Explorer right-click `"Scan with ThreatShield"` integration (`context_scan.py`), native Windows desktop toast notifications (`host_alert.py`), optional Windows logon auto-start Scheduled Task registration, and a standalone Tkinter AV application (`av_gui.py`).
+   - System-wide asyncio HTTP/HTTPS (`CONNECT`) local inspection proxy (`127.0.0.1:8888`) extending URL inspection beyond Chrome to other browsers and CLI clients.
+3. **Backend Correlation, Telemetry & Dashboard (`backend/` & `frontend_dashboard/`):**
+   - FastAPI REST gateway (`127.0.0.1:8000`) with Swagger docs (`/docs`), WebSocket telemetry (`/api/v1/ws/telemetry`), and sliding-window attribution ($\Delta t \le 60\text{s}$) computing a forensic SHA-256 chain hash.
+   - SecOps web hub (`/dashboard/`) styled in the **Velvet Midnight** theme for live attack chain inspection, quarantine restoration/deletion, signature deployment, ML evaluation analytics, and interactive URL scanning.
 
-#### Explicit Out-of-Scope Boundaries
-* **Kernel-Mode Minifilter Drivers:** ThreatShield operates strictly in user space (`watchdog` / `ReadDirectoryChangesW` on Windows); implementing signed C/C++ WDK filesystem minifilter drivers or pre-execution kernel hooks lies outside the Python user-space scope of this thesis.
-* **TLS Man-in-the-Middle (MITM) Root CA Injection:** The HTTPS `CONNECT` proxy inspects destination domains/SNI hostnames (`https://<host>`) prior to opening the encrypted TCP tunnel rather than installing a custom root CA to decrypt HTTPS payloads in transit.
-* **Zero-Day Behavioral / Sandbox Emulation on Unknown Binaries:** Host-level file inspection relies on exact cryptographic SHA-256 signature matching rather than dynamic PE emulation or behavioral API hooking; unknown compiled malware must first be intercepted at the URL layer or added via signature updates.
+#### Out-of-Scope Boundaries (Intentional Engineering Constraints)
+- **Kernel-Mode Minifilter Drivers:** Pre-execution kernel interception on modern Windows requires signed C/C++ WDK filesystem minifilter drivers; ThreatShield operates deliberately in **user-space** for portability, safety, and academic inspectability.
+- **Automated Zero-Day Dynamic Sandboxing / Behavioral API Hooking:** Unknown binary payloads without a matching hash signature are not executed in a dynamic hypervisor sandbox; host protection focuses on cryptographic signature matching coupled with pre-delivery ML web filtering.
+- **TLS Man-in-the-Middle Decryption:** The system-wide HTTPS proxy inspects target hostnames via `CONNECT` before establishing the TCP tunnel rather than terminating TLS with custom root CA certificates.
+
+### 2.5 Summary
+By unifying pre-delivery machine learning URL inspection, multi-directory real-time endpoint quarantine, Windows host integration, and temporal provenance correlation inside one reproducible codebase, ThreatShield satisfies its full multi-layer defense scope while remaining transparent and practical for MSc evaluation.
 
 ---
 
 ## Chapter 3: Status of Research in the Field and Literature
 
-### 3.1 Evolution of Antivirus and Malicious URL Detection
-Antivirus defenses began in the 1980s with exact byte-sequence and file-hash signatures. While signature matching delivers deterministic precision and minimal CPU cost on known malware, trivial packing or single-byte recompilation defeats static digests. Consequently, layered endpoint architectures evolved to combine fast cryptographic hashing with network controls, heuristics, and machine learning.
+### 3.1 History and Evolution of Antivirus and URL Technologies
+Endpoint protection evolved from simple byte-pattern and checksum scanners in the 1980s toward multi-layered engines combining cryptographic hashing, heuristic rules, behavioral telemetry, and statistical machine learning. As web browsers became the dominant workspace, attackers shifted from removable media to drive-by downloads, malicious redirects, and credential-harvesting sites. Static URL blocklists quickly fell behind ephemeral attacker infrastructure, motivating character-level NLP/TF-IDF representations and ensemble classifiers capable of generalizing to unseen links.
 
-In parallel, malicious URL detection shifted away from manually curated blacklists toward lexical and statistical learning. Static blacklists fail against newly registered phishing domains and fast-flux infrastructure, whereas supervised models operating on character sub-sequences and structural ratios retain predictive power even on never-before-seen links.
+### 3.2 Detection Methodologies
 
-### 3.2 Core Detection Methodologies Evaluated
-1. **Cryptographic Signature Matching (Host Layer):** Maps file contents via `SHA-256` into fixed 256-bit fingerprints checked in $O(1)$ hash-set lookups. Near-zero false positives and low compute overhead, dependent on timely signature synchronization.
-2. **Hybrid Lexical + TF-IDF Machine Learning (Web Layer):** Combines character n-gram morphology (`TfidfVectorizer`) with domain/path/entropy statistics (`URLLexicalExtractor`) inside an ensemble `RandomForestClassifier`, generalizing across unseen URLs without waiting for blacklist updates.
+| Methodology | Core Mechanism | Strengths | Limitations | Role in ThreatShield |
+| :--- | :--- | :--- | :--- | :--- |
+| **Cryptographic Signature Matching** | Streams file bytes into fixed-length SHA-256 digests and checks an $O(1)$ hash set. | Extremely fast, negligible false positives on exact matches, low CPU cost. | Cannot detect brand-new or repacked polymorphic binaries until signatures update. | Host-side payload isolation (`mArUnGuard`) with live remote sync. |
+| **Hybrid ML URL Classification** | Combines character n-gram TF-IDF (3–5 chars) with lexical/entropy signals in a Random Forest. | Generalizes to unseen malicious URLs; sub-25 ms inference without external lookup lag. | Purely lexical models can misclassify bare-domain phishing or IDN homographs without page/HTML context. | Pre-delivery browser (`MalGuard`) and proxy (`127.0.0.1:8888`) inspection. |
+| **Cross-Layer Temporal Correlation** | Matches browser download initiation metadata with host quarantine events within $\Delta t \le 60\text{s}$. | Establishes end-to-end attack provenance and links web verdicts to dropped files. | Requires synchronized clocks/telemetry across both browser/proxy and host agent. | Unified attribution engine (`CrossLayerCorrelationEngine`). |
 
 ### 3.3 Literature Review: Host-Based Antivirus & Malware Detection
-* **Manna, Chauhan, & Rawat — *"A Deep Dive into the Computer Virus and Its Detection Algorithms"*:** Traces virus mechanics (concealment, polymorphism, triggers) from early prototypes to WannaCry and APTs, framing modern defense around combining fast signature scans with anomaly detection.
-* **Al Amro & Alkhalifah — *"A Comparative Study of Virus Detection Techniques"*:** Contrasts signature, heuristic, and behavioral techniques, showing why signature scanning remains essential for deterministic speed while requiring hybrid layering to counter zero-day variants.
-* **Chess & White (IBM Research) — *"An Undetectable Computer Virus"*:** Proves via diagonalization that error-free malware detection is formally undecidable, establishing why practical defense relies on defense-in-depth and controllable false-positive recovery (quarantine/restore) rather than assuming perfect accuracy.
-* **Al Daoud, Jebril, & Zaqaibeh (2008) — *"Computer Virus Strategies and Detection Methods"* & Khan (2012) — *"An Introduction to Computer Viruses"*:** Categorize infection vectors (appending, encrypted, oligomorphic, metamorphic) and advocate combining updated signature stores, least-privilege controls, and user education.
-* **Joshi & Patil (2013), Letterkenny Institute of Technology (2015), & Chakraborty (2017):** Examine malware propagation lifecycles, packing, and hashing pipelines (MD5/SHA/fuzzy digests) used to derive shareable host IOCs.
-* **Ollie Whitehouse (2014) & *"Virus Signature Detection Algorithm"*:** Situates endpoint AV inside a broader OS security posture alongside permission restrictions and fast pattern matching.
+1. **Manna, Chauhan, & Rawat — *"A Deep Dive into the Computer Virus and Its Detection Algorithms"*:** Traces virus evolution from Creeper to WannaCry and APTs, grouping defenses into signature/heuristic scanning and intelligent anomaly/sandbox methods.
+2. **Al Amro & Alkhalifah — *"A Comparative Study of Virus Detection Techniques"*:** Demonstrates that signature scanning delivers fast, reliable detection for known malware when backed by frequent updates, while advocating layered designs to cover zero-day gaps.
+3. **Chess & White (IBM Thomas J. Watson Research Center) — *"An Undetectable Computer Virus"*:** Proves formally via diagonalization that error-free detection of arbitrary polymorphic viruses is undecidable, establishing why practical defense relies on layered detection rather than any single silver-bullet algorithm.
+4. **Al Daoud, Jebril, & Zaqaibeh (2008) — *"Computer Virus Strategies and Detection Methods"*:** Categorizes infection and concealment strategies (encrypted, oligomorphic, metamorphic) alongside static and dynamic countermeasures.
+5. **Khan (2012) — *"An Introduction to Computer Viruses: Problems and Solutions"*:** Classifies virus taxonomies and emphasizes layered controls combining signatures, regular updates, and user education.
+6. **Joshi & Patil (2013) — *"Computer Virus: Their Problems & Major Attacks in Real Life"*:** Analyzes lifecycle phases and real-world outbreaks including Melissa, ILOVEYOU, MyDoom, Nimda, SQL Slammer, and Code Red.
+7. **Letterkenny Institute of Technology (2015) — *"Malware Analysis & Antivirus Signature Creation"*:** Details packing, obfuscation, and static/dynamic signature extraction (MD5, SHA-1, SSDEEP).
+8. **Chakraborty (2017) — *"Module Functioning of Computer Worm, PC Virus and Anti Virus Programs"*:** Contrasts self-propagating worms with host-attached viruses and outlines obfuscation techniques.
+9. **Whitehouse (2014) — *"Antivirus Software: Technologies, Effectiveness, and Deployment Strategies"*:** Situates endpoint scanning within defense-in-depth alongside least-privilege permissions, isolation, and gateway inspection.
+10. **Virus Signature Detection Optimization Studies:** Demonstrates header/tail targeting and algorithmic optimizations ($O(n+m)$) for keeping signature comparisons lightweight on large files.
 
 ### 3.4 Literature Review: Malicious URL Detection
-* **Abad et al. (2023, NCBI) — *"Classification of Malicious URLs Using Machine Learning"*:** Evaluates DT, RF, SVM, and KNN over ~650,000 four-class URLs (`benign`, `phishing`, `malware`, `defacement`), showing Random Forest achieves superior precision/recall/F1 tradeoffs.
-* **Sahoo et al. (2017) — *"Malicious URL Detection using Machine Learning: A Survey"*:** Systematizes lexical, host, and contextual feature engineering alongside operational pitfalls such as dataset imbalance and real-time latency budgets.
-* **Aljabri et al. (2022, IEEE) & Omolara et al. (2025, ScienceDirect, *"DaE2"*):** Benchmark ensemble tree methods against URL obfuscation and DGA patterns while emphasizing the absence of downstream host correlation.
-* **Bolun Wang (2025) — *"Malicious URL Detection with Explainable Machine Learning Techniques"* & 2025 Multimodal URL Survey:** Highlight Explainable AI (XAI) as critical so human analysts understand model verdicts rather than blindly trusting opaque probabilities.
-* **Browser Extension & Ensemble Implementations (2019–2026):** Recent work across *Nature Scientific Reports* (2024, 2026), *Taylor & Francis* (2024), *IJARCCE* (2024), *IJSRET* (2023), *Mendel Journal* (2019), *Elsevier Pure* (2024), and *IJERT* (2026) explores browser-coupled ML scoring, though most studies evaluate offline datasets or stop at browser alerts without tying detections into host-filesystem quarantine.
+1. **Abad et al. (2023, NCBI) — *"Classification of Malicious URLs Using Machine Learning"*:** Evaluates Decision Trees, Random Forests, SVMs, and KNN across 650,000 URLs (`benign`, `phishing`, `malware`, `defacement`), showing Random Forest outperforming single classifiers across accuracy, precision, recall, and F1-score.
+2. **Sahoo et al. (2017) — *"Malicious URL Detection using Machine Learning: A Survey"*:** Organizes URL features into lexical, host-based, content-based, and contextual groups while highlighting class imbalance, adversarial obfuscation, and real-time latency challenges.
+3. **Aljabri et al. (2022, IEEE) — *"Detecting Malicious URLs Using Machine Learning"*:** Confirms Random Forest strength across multi-class URL benchmarks while noting limited behavioral/host correlation.
+4. **Omolara et al. (2025, ScienceDirect) — *"DaE2: Unmasking malicious URLs by leveraging diverse and efficient ensemble machine learning"*:** Shows ensemble methods reduce false positives and false negatives under URL obfuscation.
+5. **Wang (2025) — *"Malicious URL Detection with Explainable Machine Learning Techniques"*:** Emphasizes Explainable AI (XAI) so security operators receive clear rationales alongside automated classifications.
+6. **Browser Extension & Deep Learning Benchmarks (2019–2026):** Recent studies in *Nature Scientific Reports* (2024, 2026), *Taylor & Francis* (2024), *IJARCCE* (2024), *IJSRET* (2023), *Mendel Journal* (2019), *Elsevier Pure* (2024), and *IJERT* (2026) confirm the viability of real-time Chrome extensions backed by REST APIs and ensemble models.
 
 ### 3.5 Identified Knowledge Gaps Addressed by ThreatShield
-1. **Perimeter–Endpoint Disconnection:** Academic URL detectors stop at classifying strings and never inspect whether a file actually drops onto the user's disk.
-2. **Missing Forensic Provenance:** Host AV scanners isolate files without preserving which web URL or browser session triggered the download.
-3. **Lack of End-to-End Operational Engineering:** Few educational or academic prototypes combine normalized multi-class ML inference, XAI/MITRE diagnostics, system-wide proxying, multi-path filesystem watching, and WebSocket SOC monitoring in one runnable system.
+- **Siloed Detection Layers:** Prior systems evaluate URLs or files independently; ThreatShield monitors both web ingress and host filesystem writes concurrently.
+- **Lack of Cross-Layer Provenance:** Traditional scanners quarantine a file without recording which URL delivered it; ThreatShield links both events via sliding-window provenance records and forensic chain hashes.
+- **Offline Evaluation vs. Operational Integration:** Rather than stopping at offline scripts, ThreatShield operationalizes a live Chrome MV3 extension, asyncio host proxy, multi-folder OS watcher, Windows Explorer context scanner, and real-time WebSocket dashboard.
 
 ---
 
-## Chapter 4: System Design, Architecture & Implementation
+## Chapter 4: Methodology, Architecture & Implementation
 
-### 4.1 High-Level Cross-Layer Architecture
+### 4.1 System Architecture & Cross-Layer Sequence
 
-```
-                     [ Browser Navigation / System Traffic ]
-                          │                          │
-        (Chrome MV3)      ▼                          ▼  (Other Browsers / CLI)
-              [ MalGuard Extension ]       [ Host Proxy :8888 ]
-                          │                          │
-                          └──────────┬───────────────┘
-                                     ▼
-                     [ FastAPI Gateway (:8000 /api/v1) ]
-                       ├── Trusted Domain Fast-Path (< 0.3 ms)
-                       ├── 4,000 Char TF-IDF (3-5) + 12 Lexical Signals
-                       ├── Random Forest (100 Trees, max_depth=30)
-                       └── URLExplainer (XAI + MITRE ATT&CK)
-                                     │
-                 ┌───────────────────┴───────────────────┐
-                 ▼                                       ▼
-       [ Score >= 0.70 Malicious ]               [ Benign / Download ]
-       Redirect blocked.html / HTTP 403          Telemetry -> /web-event
-                                                         │
-                                                         ▼
-                                      [ Host Filesystem: Downloads, Desktop, ]
-                                      [ Documents, %TEMP% (watchdog)         ]
-                                                         │
-                                                         ▼
-                                          [ mArUnGuard Endpoint Agent ]
-                                          • 4 KB Chunked SHA-256 Stream
-                                          • O(1) Signature DB (10s hot-sync)
-                                          • Atomic Quarantine Vault (.quarantined, 0o400)
-                                          • Post-Move SHA-256 + MD5 Audit + .meta.json
-                                          • Native Windows Toast Alert
-                                                         │
-                                                         ▼
-                                    [ Sliding-Window Correlator (delta t <= 60s) ]
-                                    • Links Web URL <-> Quarantined File SHA-256
-                                    • Generates Tamper-Evident Forensic Chain Hash
-                                    • Broadcasts Live via WebSockets -> Dashboard
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User as User / Host App
+    participant Ext as MalGuard MV3 / Proxy (:8888)
+    participant API as FastAPI + ML Engine (:8000)
+    participant Host as mArUnGuard Watchdog Daemon
+    participant Vault as Quarantine Vault (0o400)
+    participant Dash as SecOps Dashboard (WebSockets)
+
+    User->>Ext: Navigates to URL or initiates HTTP/CONNECT request
+    Ext->>API: POST /api/v1/classify { url } (or in-memory proxy scoring)
+    API->>API: Check Trusted Root Whitelist (<0.3 ms) else TF-IDF(4000) + 12 Lexical
+    API->>API: Random Forest Inference + URLExplainer + MITRE Mapping
+
+    alt Malicious (confidence >= 0.70)
+        API-->>Ext: Verdict: BLOCK (phishing / malware / defacement)
+        Ext->>User: Redirect to blocked.html / HTTP 403 Block Page
+        API->>Dash: WebSocket: WEB_THREAT_DETECTED
+    else Allowed / Benign or Fallback Download
+        API-->>Ext: Verdict: Allow
+        User->>Ext: Download initiated
+        Ext->>API: POST /api/v1/telemetry/web-event (URL, filename)
+        User->>Host: Payload written in Downloads / Desktop / Documents / Temp
+        Host->>Host: Debounce + Stream SHA-256 (4 KB chunks) + O(1) Signature Lookup
+
+        alt Known Malware Signature Match
+            Host->>Vault: Atomic move (.quarantined), chmod 0o400, dual-hash audit
+            Host->>Vault: Persist .meta.json forensic sidecar + Windows Toast Alert
+            Host->>API: POST /api/v1/telemetry/host-event
+            API->>API: Sliding-Window Correlation (delta t <= 60s) + Chain SHA-256
+            API->>Dash: WebSocket: THREAT_PROVENANCE_LINKED
+        end
+    end
 ```
 
-### 4.2 Technology Stack
-* **Runtime & Core Backend:** Python 3.12 (`FastAPI 0.110+`, `Uvicorn`, `WebSockets`, `Pydantic V2`, `asyncio`)
-* **Machine Learning & XAI:** `scikit-learn` (`RandomForestClassifier`, `TfidfVectorizer`, `StandardScaler`, `LabelEncoder`), `scipy.sparse`, `numpy`, `pandas`, `joblib`, custom `URLExplainer`
-* **Browser Interception:** Chrome Extension Manifest V3 (`chrome.webNavigation`, `chrome.downloads`, `chrome.storage`, JavaScript/HTML5/CSS3)
-* **Host Endpoint Agent & Windows OS Integration:** `watchdog` (`Observer`), `hashlib` (SHA-256/MD5 streaming), `shutil`, `tkinter` (`av_gui.py`), PowerShell + `.NET` Registry/Task Scheduler/`WinInet` automation (`scripts/windows_host_integration.ps1`)
-* **SecOps Frontend:** Vanilla HTML5/CSS3 (`Velvet Midnight` design tokens), JavaScript WebSocket client, and `Chart.js`
+### 4.2 Production Technology Stack
+- **Language & Runtime:** Python 3.12 (compatible with Python 3.10+), JavaScript (ES6+ Manifest V3), HTML5/CSS3, PowerShell.
+- **Web API & Real-Time Streaming:** FastAPI, Uvicorn, Pydantic V2, WebSockets (`/api/v1/ws/telemetry`), `asyncio` TCP inspection proxy (`backend/app/services/proxy_service.py`).
+- **Machine Learning Pipeline:** `scikit-learn` (`RandomForestClassifier`, `TfidfVectorizer`, `StandardScaler`, `LabelEncoder`), `scipy.sparse.hstack`, `joblib`, `pandas`, `numpy`.
+- **Host Agent & Windows Integration:** `watchdog` (`ReadDirectoryChangesW`), `hashlib` (SHA-256 & MD5), `shutil`, `tkinter` (`av_gui.py`), Windows Scheduled Tasks & `HKCU` Explorer Registry hooks (`scripts/windows_host_integration.ps1`), native Windows Toast notifications (`endpoint_agent/host_alert.py`).
+- **Dashboard & Visualization:** Vanilla JS + Chart.js in a custom **Velvet Midnight** dark theme (`frontend_dashboard/`).
 
-### 4.3 Core Implementation Components
+### 4.3 Key Implemented Workflows (Actual Production Modules)
 
-#### 1. Normalized Hybrid ML Pipeline & Resilient Feature Extraction (`ml_engine/src/`)
-During early testing on real-world URL feeds (`data/dataset_2.csv`, ~651,000 URLs), two failure modes surfaced immediately: malformed bracketed IPv6 strings triggered `ValueError` exceptions in Python's `urllib.parse.urlparse`, and raw URL strings introduced protocol bias (`http://` vs. `https://` vs. `www.`). To harden the pipeline:
-* `ml_engine/src/train.py` applies `normalize_url()` (lowercasing and stripping `http://`, `https://`, and leading `www.`) and performs stratified sampling of `25,000` URLs per class (`100,000` total: `80,000` train / `20,000` unseen holdout test).
-* `URLLexicalExtractor` (`ml_engine/src/feature_extractor.py`) wraps `urlparse()` with a regex fallback parser and extracts 12 structural features (`url_length`, `domain_length`, `path_length`, `shannon_entropy`, `digit_ratio`, `letter_ratio`, `special_char_ratio`, `subdomain_count`, `has_ip_address`, `is_https`, `path_depth`, `tld_length`).
-* Combined `4,012`-column sparse matrices (`4,000` character TF-IDF n-grams `3–5` with `sublinear_tf=True` + `12` scaled lexical features) feed a balanced `RandomForestClassifier(n_estimators=100, max_depth=30, class_weight="balanced")`.
+#### 1. Hybrid Feature Extraction & Training Pipeline (`ml_engine/src/feature_extractor.py`, `train.py`)
+Raw URLs from `data/dataset_2.csv` undergo lowercase stripping and protocol/prefix normalization (`re.sub(r"^https?://", "", ...)` and `www.` removal) so the classifier cannot overfit to `http://` vs. `https://` dataset artifacts. Each URL is converted into 4,000 sublinear character n-grams (`ngram_range=(3, 5)`) stacked horizontally with 12 standardized lexical features extracted with defensive malformed-URL fallback parsing:
+- `url_length`, `domain_length`, `path_length`, `shannon_entropy`, `digit_ratio`, `letter_ratio`, `special_char_ratio`, `subdomain_count`, `has_ip_address`, `is_https`, `path_depth`, `tld_length`.
 
-```python
-# Excerpt from ml_engine/src/train.py
-tfidf = TfidfVectorizer(
-    analyzer="char",
-    ngram_range=(3, 5),
-    max_features=4000,
-    sublinear_tf=True,
-)
-X_train_tfidf = tfidf.fit_transform(X_train_urls)
-X_train_lexical = URLLexicalExtractor.extract_features_batch(X_train_urls)
-X_train_lexical_scaled = StandardScaler().fit_transform(X_train_lexical)
-X_train_combined = hstack([X_train_tfidf, X_train_lexical_scaled]).tocsr()
+Training runs a stratified balanced split (`25,000` samples per class $\rightarrow$ `80,000` training / `20,000` holdout test) using `RandomForestClassifier(n_estimators=100, max_depth=30, class_weight="balanced", random_state=42)` and exports compressed artifacts under `ml_engine/models/`.
 
-rf_classifier = RandomForestClassifier(
-    n_estimators=100,
-    max_depth=30,
-    n_jobs=-1,
-    random_state=42,
-    class_weight="balanced",
-)
-rf_classifier.fit(X_train_combined, y_train)
-```
+#### 2. FastAPI Inference, XAI & Whitelist Fast-Path (`ml_engine/src/inference.py`, `explainer.py`, `endpoints.py`)
+At request time, `URLThreatPredictor.predict(url)` first checks root domains against `TRUSTED_DOMAINS` for sub-millisecond clearance. All other URLs pass through the serialized `TfidfVectorizer`, `StandardScaler`, and `RandomForestClassifier`, followed by `URLExplainer.explain(...)` which synthesizes structural anomaly explanations and maps predictions to MITRE ATT&CK techniques (`T1566.002`, `T1656`, `T1189`, `T1105`, `T1027`, `T1491.001`).
 
-#### 2. Real-Time Inference, Trusted Whitelist & XAI Attribution (`ml_engine/src/inference.py`, `explainer.py`)
-To avoid wasting compute on verified top-level infrastructure, `URLThreatPredictor.predict()` performs an in-memory root domain check (`TRUSTED_DOMAINS`) yielding `<0.3 ms` decisions. All non-whitelisted URLs run through the serialized vectorizer, scaler, and Random Forest model, followed by `URLExplainer.explain()`. This compares measured lexical features against empirical benign baselines (e.g., Shannon entropy `> 4.25`, `subdomain_count >= 3`, `has_ip_address == 1.0`, `url_length > 90`, `digit_ratio > 0.18`) and attaches MITRE ATT&CK tags (`T1566.002`, `T1656`, `T1189`, `T1105`, `T1027`, `T1491.001`).
+#### 3. Chrome Extension & System-Wide Inspection Proxy (`extension_malguard/background.js`, `proxy_service.py`)
+- **Browser Layer:** `background.js` intercepts top-frame navigations via `chrome.webNavigation.onBeforeNavigate`, enforces a `0.70` confidence block threshold with a 1-minute prediction cache (`1.2s` fail-open timeout so offline backends never break browsing), redirects blocked pages to `pages/blocked.html`, and reports `chrome.downloads.onCreated` events to `/api/v1/telemetry/web-event`.
+- **Host Proxy Layer:** `ThreatInspectionProxy` listens on `127.0.0.1:8888` inside FastAPI's lifespan, inspecting plain HTTP requests (returning a styled `403 Forbidden` page) and HTTPS `CONNECT` tunnels before forwarding clean TCP streams, while exempting loopback traffic (`127.0.0.1`, `localhost`, `[::1]`).
 
-#### 3. Dual Perimeter Enforcement: Chrome MV3 & System-Wide Inspection Proxy (`extension_malguard/`, `backend/app/services/proxy_service.py`)
-* **Browser Edge:** `extension_malguard/background.js` hooks `chrome.webNavigation.onBeforeNavigate` with a `1200 ms` fail-open timeout, caching verdicts for 60 seconds and redirecting traffic scoring `>= 0.70` to `pages/blocked.html`. Simultaneously, `chrome.downloads.onCreated` forwards `(url, download_filename, timestamp)` telemetry to `/api/v1/telemetry/web-event`.
-* **System-Wide Proxy:** `ThreatInspectionProxy` runs inside FastAPI's asyncio lifespan on `127.0.0.1:8888`. It inspects plain `http://` URLs and HTTPS `CONNECT host:port` tunnels through `predictor.predict()`, exempts loopback addresses, logs events directly into the correlation engine, returns a Velvet Midnight `403 Forbidden` page (`X-ThreatShield-Blocked: true`) on malicious targets, and forwards clean sockets transparently.
+#### 4. Multi-Path Endpoint Agent, Atomic Quarantine & OS Hooks (`endpoint_agent/`)
+- **Streaming Hash & Debounced Monitor:** `EndpointAgentDaemon` watches `Downloads`, `Desktop`, `Documents`, and `%TEMP%`, ignores internal vault/log directories and partial `.crdownload`/`.tmp`/`.quarantined` files, debounces burst events (2-second window), computes 4,096-byte chunked SHA-256 with retry resilience for browser file locks, and polls `/api/v1/signatures` every 10 seconds for zero-restart rule updates.
+- **Quarantine Vault Integrity:** `QuarantineManager.quarantine_file()` moves matched files via `shutil.move()`, renames them with `.quarantined`, applies `os.chmod(target_path, 0o400)`, performs a **post-move re-hash (SHA-256 + MD5)** to detect Time-of-Check-to-Time-of-Use (TOCTOU) tampering, writes a `.meta.json` sidecar, and fires a non-blocking Windows desktop toast alert.
+- **On-Demand & OS Integration:** Users can right-click any file or folder in Windows Explorer (`"Scan with ThreatShield"` via `context_scan.py`), open the standalone Tkinter GUI (`av_gui.py`), or enable silent boot startup via `scripts/windows_host_integration.ps1`.
 
-#### 4. Multi-Path Host Agent & Windows OS Integration (`endpoint_agent/`)
-* **Multi-Directory Daemon & Live Sync (`file_monitor.py`):** `EndpointAgentDaemon` watches `~/Downloads` (recursive), `~/Desktop` (recursive), `~/Documents`, and `%TEMP%`. `_should_ignore_path()` prevents self-scanning inside `quarantine_vault/`, `backend/data/`, `.git/`, and `.crdownload`/`.tmp`/`.quarantined` artifacts, while `_is_duplicate_event()` debounces rapid OS write bursts. A background thread runs `sync_signatures_once()` every 10 seconds against both `signatures.json` file timestamps and `GET /api/v1/signatures`.
-* **Memory-Safe Streaming Hashing (`hasher.py`):** `FileHasher.compute_sha256()` reads in 4,096-byte blocks with file-lock retry handling for active browser downloads, keeping memory strictly bounded (`<12 MB`) regardless of file size.
-* **Atomic Vault Quarantine with TOCTOU Audit (`quarantine_manager.py`):** Matches move via `shutil.move()` into `quarantine_vault/<id>_<filename>.quarantined`, strip permissions via `os.chmod(..., 0o400)`, recompute both SHA-256 and MD5 directly from the moved file (`integrity_verified`), and persist a `.meta.json` sidecar supporting one-click restore (`restore_file`) or permanent purge (`delete_permanently`).
-* **Native Windows Hooks (`host_alert.py`, `context_scan.py`, `scripts/windows_host_integration.ps1`):** Dispatches non-blocking Windows toast alerts on threat quarantine, provides Explorer right-click `"Scan with ThreatShield"` integration via user-scoped `HKCU` registry keys (requiring zero Administrator elevation), registers silent background auto-start (`pythonw.exe run_system.py --headless`) via Windows Task Scheduler, and configures Windows `Internet Settings` / `WinInet` proxy settings cleanly.
+#### 5. Cross-Layer Provenance Correlation (`backend/app/services/correlation_service.py`)
+When `record_host_event()` receives a quarantined file event, `CrossLayerCorrelationEngine` scans recent web events within $\Delta t \le 60\text{s}$ matching download filenames or URL substrings, generates a `ThreatProvenanceRecord` containing time delta, severity score (0–100), human attribution narrative, MITRE chain, and a cryptographic SHA-256 `forensic_chain_hash`.
 
-#### 5. Temporal Provenance Correlation & Live SecOps Hub (`backend/app/services/correlation_service.py`, `frontend_dashboard/`)
-When the host agent reports a quarantine event to `/api/v1/telemetry/host-event`, `CrossLayerCorrelationEngine.record_host_event()` searches its in-memory deque of recent web events within `window_seconds = 60.0` matching filename or URL substrings. Each match computes a severity score (`0–100`), assigns a human-readable attribution narrative, and computes a SHA-256 `forensic_chain_hash`:
-$$\text{ForensicChainHash} = \text{SHA256}(\text{ProvenanceID} \parallel \text{WebURL} \parallel \text{FileSHA256} \parallel \text{HostAction} \parallel \text{Timestamp})$$
-Correlated records persist to `backend/data/logs/provenance_events.jsonl` and broadcast immediately over `/api/v1/ws/telemetry` to the Velvet Midnight dashboard (`frontend_dashboard/`).
+### 4.4 Testing and Verification Strategy
+System reliability was validated across four complementary test layers:
+1. **ML Holdout & Throughput Benchmarks (`scripts/evaluate_benchmarks.py`):** Stratified 20,000-URL holdout evaluation (`model_metrics.json`), 1,000-URL latency profiling (`sample_dataset.csv`), and 25 MB payload streaming hash throughput benchmarking.
+2. **Host Agent & Integration Tests (`tests/test_endpoint.py`, `tests/test_host_integration.py`):** Verified 4 KB SHA-256 computation, signature lookup, quarantine/restore/delete lifecycles, directory exclusion rules, signature hot-reload, Explorer context scanning, and live HTTP + HTTPS `CONNECT` blocking/forwarding through the proxy.
+3. **REST API Tests (`tests/test_api.py`):** Verified `/`, `/health`, `/api/v1/classify` (benign and defacement), `/api/v1/signatures`, `/api/v1/analytics/model`, and `/api/v1/proxy/status` via FastAPI `TestClient`.
+4. **End-to-End Attack Simulation (`tests/run_e2e_test.py`):** Automated three-stage simulation proving live web interception, host payload quarantine + provenance linkage, and false-positive file restoration against the running FastAPI service.
 
 ---
 
-## Chapter 5: Empirical Results, Verification & Analysis
+## Chapter 5: Results and Analysis
 
-### 5.1 Honest Holdout ML Evaluation (20,000 Unseen URLs)
-Unlike earlier binary prototypes that retained `http://`/`https://` distribution leaks, the serialized ThreatShield model (`ml_engine/models/rf_url_classifier.joblib`, evaluated in `ml_engine/models/model_metrics.json`) tackles the harder **4-class protocol-normalized classification task** across `80,000` training and `20,000` unseen holdout URLs (`5,000` per class, trained in `43.77 seconds`):
+### 5.1 Holdout ML Classification Performance (20,000 Unseen URLs)
+Measured directly from the serialized training evaluation ([model_metrics.json](file:///c:/Users/vatsa/OneDrive/Desktop/cyber%20thesis/ml_engine/models/model_metrics.json)) on `dataset_2.csv` (`80,000` training samples / `20,000` stratified holdout test samples; training completed in `43.77 seconds`):
 
-| Threat Class | Precision | Recall | F1-Score | Holdout Support |
+| Threat Class | Precision | Recall | F1-Score | Support |
 | :--- | :---: | :---: | :---: | :---: |
-| **Benign** | 72.76% | 76.14% | 0.744 | 5,000 |
-| **Defacement** | 95.07% | 84.54% | 0.895 | 5,000 |
-| **Malware** | **99.48%** | **92.24%** | **0.957** | 5,000 |
-| **Phishing** | 70.68% | 80.38% | 0.752 | 5,000 |
-| **Overall / Macro Avg** | **84.50%** | **83.33%** | **0.837** | **20,000** |
+| **Benign** | 72.76% | 76.14% | 0.7441 | 5,000 |
+| **Defacement** | 95.07% | 84.54% | 0.8950 | 5,000 |
+| **Malware** | **99.48%** | **92.24%** | **0.9572** | 5,000 |
+| **Phishing** | 70.68% | 80.38% | 0.7522 | 5,000 |
+| **Overall / Macro Avg** | **84.50%** | **83.33%** | **0.8371** | **20,000** |
 
-**Confusion Matrix (Rows = Actual, Columns = `[benign, defacement, malware, phishing]`):**
-```text
-benign      [ 3807,    89,     2,  1102 ]
-defacement  [  446,  4227,     1,   326 ]
-malware     [  142,     7,  4612,   239 ]
-phishing    [  837,   123,    21,  4019 ]
-```
+* **Overall Multi-Class Holdout Accuracy:** **83.33%** (`0.83325`) across all four categories.
+* **Confusion Matrix Insights (`model_metrics.json`):**
+  - Malware and Defacement exhibit exceptional precision (`99.48%` and `95.07%`), with only `2` benign URLs misclassified as malware out of `5,000`.
+  - The primary source of error (`1,102` benign URLs predicted as phishing; `837` phishing URLs predicted as benign) occurs between **bare-domain benign links and phishing links** once protocol (`http://`/`https://`) and `www.` prefixes are stripped. Unlike malware droppers or CMS defacement injection paths, short phishing domains without DOM HTML inspection or WHOIS domain-age metadata share substantial lexical overlap with legitimate domains—a well-documented limitation of URL-only models that reinforces the need for host-layer fallback defense and trusted domain whitelisting.
 
-**Analytical Interpretation:**
-1. **Near-Zero Malware False Alarms:** Malware detection achieves **99.48% precision** (only 2 benign URLs misclassified as malware out of 5,000) and **95.07% precision** on website defacement, driven by distinct path morphology and structural anomalies captured by 3–5 character n-grams.
-2. **Benign vs. Phishing Overlap After Normalization:** Stripping `http://`/`www.` prevents artificial accuracy inflation, exposing the genuine lexical overlap between short corporate domains and newly crafted phishing URLs (`1,102` benign links leaned toward phishing, while `837` phishing links lacked distinguishing URL-only markers). This directly justifies ThreatShield's **two-tier mitigation design**: high-confidence threshold (`>= 0.70`), fast-path trusted root whitelisting, and downstream host SHA-256 quarantine as a safety net when deceptive links are permitted.
+### 5.2 Inference Latency & Streaming Endpoint Throughput (`evaluate_benchmarks.py`)
+Evaluated on the balanced 1,000-URL benchmark sample ([sample_dataset.csv](file:///c:/Users/vatsa/OneDrive/Desktop/cyber%20thesis/data/sample_dataset.csv)) and a 25 MB synthetic binary stream:
+- **Sample Benchmark Accuracy:** `83.30%` (`99.1%` Malware precision, `97.7%` Defacement precision).
+- **Real-Time Inference Latency:** Mean **17.53 ms**, Median (P50) **17.05 ms**, P90 **18.80 ms**, P99 **36.42 ms** (sub-millisecond on trusted root whitelist hits).
+- **Host 4 KB Chunked SHA-256 Throughput:** **561.88 MB/s** (`0.0445 seconds` for 25 MB), maintaining a bounded memory footprint under 12 MB.
 
-### 5.2 Latency & Host Throughput Benchmarks
-Evaluated via `scripts/evaluate_benchmarks.py` on the balanced 1,000-URL sample (`data/sample_dataset.csv`) and a 25 MB synthetic binary stream:
-* **ML Inference Latency Profile:**
-  * Trusted Root Domain Whitelist Bypass: **`< 0.3 ms`**
-  * Full Hybrid Model Inference (`1,000` URLs): **Mean `17.53 ms`**, **P50 `17.05 ms`**, **P90 `18.80 ms`**, **P99 `36.42 ms`** (well below Chrome's perceptible page-navigation budget).
-* **4 KB Streaming SHA-256 Throughput:**
-  * Processed `25 MB` in `0.0445 seconds` $\rightarrow$ **`561.88 MB/s`** while keeping peak heap footprint under `12 MB`.
+### 5.3 End-to-End Multi-Vector Verification Results (`tests/run_e2e_test.py`)
+Executed cleanly against the live backend (`127.0.0.1:8000`) and inspection proxy (`127.0.0.1:8888`):
+1. **Scenario 1 (Pre-Delivery Web Intercept):** Navigating to a defacement target (`http://www.garage-pirenne.be/index.php?option=com_content&view=article&id=70`) returned `DEFACEMENT` (`is_malicious=True`, `99.0%` confidence, `33.57 ms` latency), blocking page delivery before payload download.
+2. **Scenario 2 (Dropper Isolation & Provenance Attribution):** Registered the test dropper signature (`bed8766cd3bc4169...`), logged a download trigger from `http://c2-malware-payload-distributor.ru/agent_dropper.exe`, wrote `agent_dropper.exe` to disk, quarantined it automatically (`quar_...`, file removed from original path), and linked both events into a correlated attack chain in **0.0s correlation delta**.
+3. **Scenario 3 (False-Positive Mitigation):** Invoking `POST /api/v1/quarantine/restore` cleanly restored the disarmed file to its original path (`success: True`).
 
-### 5.3 Automated Verification & End-to-End Integration Results
-All four test harnesses verify operational correctness:
-1. **`tests/test_api.py` (6/6 Passing, `1.15s`):** Validates `/`, `/health`, `/api/v1/classify` (benign & defacement), `/api/v1/signatures`, `/api/v1/analytics/model`, and `/api/v1/proxy/status`.
-2. **`tests/test_endpoint.py` (1/1 Passing, `0.04s`):** Validates streaming SHA-256 digests, $O(1)$ signature matching, atomic quarantine relocation, safe restoration, and permanent purge.
-3. **`tests/test_host_integration.py` (3/3 Passing, `0.69s`):** Validates multi-path watcher exclusions & event debouncing, live `signatures.json` hot-reload, Explorer context-menu quarantine (`context_scan.py`), `403 Forbidden` blocking on HTTP & HTTPS `CONNECT` threats, and clean upstream HTTP forwarding.
-4. **`tests/run_e2e_test.py` (All 3 Scenarios Passing):**
-   * *Scenario 1 (Pre-Delivery Web Intercept):* Defacement URL blocked at `99.0%` confidence (`33.6 ms` end-to-end HTTP call).
-   * *Scenario 2 (Dropper Quarantine & Provenance):* Registered `Trojan.ThesisSimulator.Dropper`, simulated C2 download (`http://c2-malware-payload-distributor.ru/agent_dropper.exe`), quarantined `agent_dropper.exe` into `quarantine_vault/`, and generated a correlated provenance chain (`delta = 0.0s`).
-   * *Scenario 3 (False-Positive Recovery):* Safely restored the quarantined binary to its original path via `POST /api/v1/quarantine/restore`.
+### 5.4 Automated Test Suite Summary
+All automated suites pass after the final host-level integration changes:
+- `tests/test_endpoint.py`: **1/1 passing** (`0.037s`) — SHA-256 hashing, signature lookup, quarantine, restoration, and deletion.
+- `tests/test_host_integration.py`: **3/3 passing** (`0.686s`) — multi-path exclusions/debouncing, signature hot-reload, Explorer context-menu quarantine, and HTTP/`CONNECT` proxy blocking (`403 Forbidden`) + upstream forwarding.
+- `tests/test_api.py`: **6/6 passing** (`1.153s`) — root, `/health`, `/api/v1/classify`, `/api/v1/signatures`, `/api/v1/analytics/model`, and `/api/v1/proxy/status`.
 
 ---
 
-## Chapter 6: Conclusions, Limitations & Future Work
+## Chapter 6: Conclusions and Future Work
 
 ### 6.1 Conclusions
-Returning to the primary research question, empirical implementation and testing demonstrate that **unifying machine learning URL classification with real-time host file quarantine closes the blind spot left by standalone perimeter and endpoint controls without sacrificing responsiveness**:
-1. **Pre-Delivery Interception Reduces Exposure Early:** The normalized Random Forest pipeline detects malware infrastructure with **99.48% precision** and defacement with **95.07% precision** in **~17.5 ms**, stopping high-confidence web threats before a TCP payload transfer completes across both Chrome (`MalGuard`) and the system-wide `127.0.0.1:8888` proxy.
-2. **Host-Layer Quarantine Safely Catches What URL Heuristics Miss:** Because static lexical classifiers face inherent ambiguity on clean-looking phishing links (83.33% 4-class accuracy), pairing them with a multi-path `watchdog` daemon (`Downloads`, `Desktop`, `Documents`, `%TEMP%`) streaming SHA-256 at **561.88 MB/s** provides deterministic last-mile protection—while atomic `.quarantined` isolation (`0o400`), TOCTOU dual-hash verification, and one-click restoration keep false positives reversible.
-3. **Cross-Layer Attribution & XAI Make Defense Actionable:** Temporal sliding-window correlation ($\Delta t \le 60\text{s}$) resolves the classic forensic question—*"Which URL dropped this quarantined executable?"*—into a single tamper-evident chain enriched with plain-English XAI explanations, MITRE ATT&CK techniques, and native Windows OS integration.
+This project set out to answer whether unifying machine learning web-threat detection with real-time host-based file quarantine improves end-to-end attack mitigation and forensic attribution while keeping false positives manageable. Based on the engineering implementation and empirical results of **ThreatShield**, four conclusions follow directly:
 
-### 6.2 Security & Engineering Limitations
-1. **Static URL Evasion Ceiling:** Pure lexical + TF-IDF URL models can still be misled by IDN homograph encoding, legitimate URL shorteners hiding malicious redirects, or adversarial lookalike domains lacking structural anomalies.
-2. **Signature Freshness on Novel Binaries:** While live 10-second rule sync eliminates restart lag, host-side SHA-256 matching still only catches known hashes; newly compiled polymorphic payloads require updated rules or behavioral analysis.
-3. **User-Space Execution & Non-MITM HTTPS Proxy:** Operating in user space without a signed WDK kernel minifilter driver means files are hashed right after OS write completion rather than blocked pre-creation in kernel mode, and the `CONNECT` proxy evaluates destination hostnames rather than inspecting encrypted HTTPS URL paths inside TLS sessions.
+1. **Closing the Silo Gap Works in Real Time:** Combining FastAPI ML inference (`17.05 ms` median latency) with an event-driven `watchdog` host agent (`561.88 MB/s` chunked SHA-256 throughput) and a 60-second sliding-window correlator establishes immediate, verifiable attack chains linking originating URLs to quarantined files (`0.0s` simulated attribution lag) without introducing perceptible system overhead.
+2. **Layered Defense Compensates for Single-Control Weaknesses:** Purely lexical URL classifiers remain strong at catching malware droppers (`99.48%` precision) and defacements (`95.07%` precision), yet show natural overlap between bare phishing URLs and legitimate sites (`70.68%`–`72.76%` precision after protocol normalization). Pairing browser/proxy ML filtering with exact $O(1)$ SHA-256 host quarantine, domain whitelisting, and reversible vault restoration keeps false-positive disruption low while catching payloads that slip past web heuristics.
+3. **Practical Host-Level Integration Is Achievable in User Space:** Extending browser-only enforcement via an asyncio HTTP/HTTPS proxy (`127.0.0.1:8888`), multi-folder OS monitoring, Windows Explorer context scanning, desktop toast alerts, and non-admin Task Scheduler registration transforms an academic prototype into an approachable, inspectable workstation defense tool.
+4. **Transparency and Human Factors Matter:** Incorporating Explainable AI summaries (`URLExplainer`), MITRE ATT&CK tags, an interactive demonstration CLI (`threatshield_cli.py`), and a unified Velvet Midnight SecOps dashboard makes automated security decisions understandable for both analysts and academic evaluators.
 
-### 6.3 Future Work
-* **Automated Threat Intelligence Feeds:** Schedule background ingestion of live verified feeds (Abuse.ch MalwareBazaar SHA-256 hashes, OpenPhish/PhishTank URLs) into `/api/v1/signatures` and incremental retraining pipelines.
-* **Lightweight Sequence & Calibration Models:** Benchmark calibrated probability thresholds (`CalibratedClassifierCV`) alongside character-level CNN / distilled transformer URL encoders to narrow the benign–phishing confusion gap without exceeding 25 ms inference latency.
-* **PE Header & Entropy Heuristics on Host Files:** Complement SHA-256 lookups in `endpoint_agent/` with static Portable Executable (PE) section entropy, suspicious import-table scoring, and YARA rule matching for unknown droppers.
+### 6.2 Future Work
+1. **Multi-Modal Phishing Enrichment:** Augment lexical URL vectors with lightweight WHOIS domain-age lookups, TLS certificate inspection, and DOM/HTML visual similarity checks to separate bare-domain phishing from benign sites more cleanly.
+2. **Live Threat Intelligence Synchronization:** Integrate scheduled SHA-256 and URL feed ingestion from public threat repositories such as MalwareBazaar (Abuse.ch), PhishTank, and OpenPhish.
+3. **Lightweight Deep Learning & In-Browser WASM Scoring:** Benchmark gradient boosting (`XGBoost`/`LightGBM`) and quantized character-level transformers (`ONNX` / WebAssembly) inside the MV3 extension for offline resilience when local backend services are paused.
+4. **Signed Kernel Minifilter & Behavioral Tracing:** For enterprise deployment beyond user-space scope, pair the Python correlation backend with a signed Windows WDK filesystem minifilter driver and process-tree behavioral telemetry (Sysmon/ETW integration) to block unknown zero-day executables pre-execution.
 
 ---
 
 ## Chapter 7: Appendices
 
-### Appendix A: Implemented Repository Inventory (`ThreatShield`)
-* **`backend/app/main.py` & `api/v1/endpoints.py`:** FastAPI core gateway (`127.0.0.1:8000`), Swagger OpenAPI docs, WebSocket telemetry, REST controls, and proxy lifecycle management.
-* **`backend/app/services/correlation_service.py`:** Sliding-window ($\Delta t \le 60\text{s}$) provenance engine with SHA-256 forensic chain digests and MITRE ATT&CK enrichment.
-* **`backend/app/services/proxy_service.py`:** System-wide asyncio HTTP and HTTPS `CONNECT` inspection proxy (`127.0.0.1:8888`).
-* **`ml_engine/src/` & `ml_engine/models/`:** `feature_extractor.py`, `train.py`, `inference.py`, `explainer.py`, serialized `joblib` models, and `model_metrics.json`.
-* **`endpoint_agent/`:** `hasher.py`, `signature_db.py`, `quarantine_manager.py`, `file_monitor.py`, `scanner.py`, `context_scan.py`, `host_alert.py`, and `av_gui.py`.
-* **`extension_malguard/`:** Chrome Manifest V3 extension (`manifest.json`, `background.js`, `pages/blocked.*`, `popup/*`).
-* **`frontend_dashboard/`:** Velvet Midnight SecOps dashboard (`index.html`, `styles.css`, `app.js`).
-* **`scripts/` & `tests/`:** `run_system.py`, `threatshield_cli.py`, `evaluate_benchmarks.py`, `windows_host_integration.ps1`, `simulate_attack.py`, `run_e2e_test.py`, `test_api.py`, `test_endpoint.py`, and `test_host_integration.py`.
+### Appendix A: Core ThreatShield Repository Modules
+- **Machine Learning Engine (`ml_engine/`):** `src/feature_extractor.py`, `src/train.py`, `src/inference.py`, `src/explainer.py`, serialized artifacts under `models/` (`rf_url_classifier.joblib`, `tfidf_vectorizer.joblib`, `scaler.joblib`, `label_encoder.joblib`, `model_metrics.json`).
+- **Backend & Proxy (`backend/`):** `app/main.py`, `app/core/config.py`, `app/models/schemas.py`, `app/api/v1/endpoints.py`, `app/services/correlation_service.py`, `app/services/proxy_service.py`, `app/services/websocket_manager.py`, signature/log stores under `backend/data/`.
+- **Host Endpoint Agent (`endpoint_agent/`):** `file_monitor.py`, `hasher.py`, `signature_db.py`, `quarantine_manager.py`, `scanner.py`, `context_scan.py`, `host_alert.py`, `av_gui.py`.
+- **Browser Extension (`extension_malguard/`):** `manifest.json` (MV3), `background.js`, `pages/blocked.{html,css,js}`, `popup/popup.{html,css,js}`.
+- **SecOps Dashboard (`frontend_dashboard/`):** `index.html`, `styles.css` (Velvet Midnight theme), `app.js`.
+- **Orchestration, CLI & Tests:** `run_system.py`, `scripts/threatshield_cli.py`, `scripts/evaluate_benchmarks.py`, `scripts/simulate_attack.py`, `scripts/windows_host_integration.ps1`, `tests/test_endpoint.py`, `tests/test_host_integration.py`, `tests/test_api.py`, `tests/run_e2e_test.py`.
 
-### Appendix B: Dataset Composition
-* **Primary Training & Holdout Source (`data/dataset_2.csv`):** 651,191 raw multi-class URLs (`428,103` benign, `96,457` defacement, `94,111` phishing, and `32,520` malware); downsampled with stratified balancing to `100,000` normalized URLs (`25,000` per class: `80,000` train / `20,000` holdout evaluation) to eliminate severe class imbalance.
-* **Tracked Reproducibility Sample (`data/sample_dataset.csv`):** 1,000 balanced URLs (`250` per class) included in version control for instant benchmark reproduction via `scripts/evaluate_benchmarks.py`.
+### Appendix B: Dataset Provenance & Reproduction
+- **Training Corpus:** `data/dataset_2.csv` (650k+ multi-class URLs across `benign`, `defacement`, `malware`, `phishing`), sampled symmetrically to 25,000 records per class (100,000 balanced URLs: 80,000 train / 20,000 test).
+- **Reproducible Repository Sample:** `data/sample_dataset.csv` (1,000 stratified URLs, 250 per class) included directly in the ThreatShield repository so evaluators can execute `python scripts/evaluate_benchmarks.py` out of the box.
 
 ---
 
@@ -314,17 +297,17 @@ Returning to the primary research question, empirical implementation and testing
 6. Chess, D. M. and White, S. R. 'An Undetectable Computer Virus', *IBM Thomas J. Watson Research Center*.
 7. Joshi, M. and Patil, B. (2013) 'Computer Virus: Their Problems & Major Attacks in Real Life', *International Journal of P2P Network Trends and Technology*, 3(4).
 8. Khan, I. (2012) 'An Introduction to Computer Viruses: Problems and Solutions', *Library Hi Tech News*, 29(7).
-9. Letterkenny Institute of Technology (2015) 'Malware Analysis & Antivirus Signature Creation'.
-10. Manna, A., Chauhan, R. and Rawat, R. 'A Deep Dive into the Computer Virus and Its Detection Algorithms'.
-11. Omolara, A. E. et al. (2025) 'DaE2: Unmasking malicious URLs by leveraging diverse and efficient ensemble machine learning for online security', *ScienceDirect*.
-12. Sahoo, D. et al. (2017) 'Malicious URL Detection using Machine Learning: A Survey'.
-13. Wang, B. (2025) 'Malicious URL Detection with Explainable Machine Learning Techniques'.
-14. Whitehouse, O. (2014) 'Antivirus Software: Technologies, Effectiveness, and Deployment Strategies'.
-15. Real time identification of phishing attacks through browser extension (2026) *Nature Scientific Reports*. Available at: https://www.nature.com/articles/s41598-026-35655-7
-16. Phishing URL detection with neural networks: empirical study (2024) *Nature Scientific Reports*. Available at: https://www.nature.com/articles/s41598-024-74725-6
-17. Real-time phishing URL detection framework using deep learning (2024) *Taylor & Francis*. Available at: https://www.tandfonline.com/doi/full/10.1080/00051144.2024.2415797
-18. Malicious Website Detection Using Machine Learning with Chrome Extension (2024) *IJARCCE*. Available at: https://ijarcce.com/wp-content/uploads/2024/04/IJARCCE.2024.134130.pdf
-19. An Ensemble-Based Malware Detection Model Using Minimum Feature Set (2019) *Mendel Journal*. Available at: https://mendel-journal.org/index.php/mendel/article/view/102
-20. Real-Time Phishing Detection using Lightweight Deep Learning Models (2026) *IJERT*. Available at: https://www.ijert.org/real-time-phishing-detection-using-lightweight-deep-learning-models-ijertv15is030957
-21. Prevention of URL Attacks by Analyzing Browser Extension (2023) *IJSRET*. Available at: https://ijsret.com/wp-content/uploads/2023/11/IJSRET_V9_issue6_424.pdf
-22. Ensembling Machine Learning Models for Malware Detection (2024) *Elsevier Pure*. Available at: https://abdn.elsevierpure.com/en/publications/ensembling-machine-learning-models-for-malware-detection/
+9. Manna, A., Chauhan, R. and Rawat, R. 'A Deep Dive into the Computer Virus and Its Detection Algorithms'.
+10. Omolara, A. E. et al. (2025) 'DaE2: Unmasking malicious URLs by leveraging diverse and efficient ensemble machine learning for online security', *ScienceDirect*.
+11. Sahoo, D. et al. (2017) 'Malicious URL Detection using Machine Learning: A Survey'.
+12. Wang, B. (2025) 'Malicious URL Detection with Explainable Machine Learning Techniques'.
+13. Whitehouse, O. (2014) 'Antivirus Software: Technologies, Effectiveness, and Deployment Strategies'.
+14. Letterkenny Institute of Technology (2015) 'Malware Analysis & Antivirus Signature Creation'.
+15. *Real time identification of phishing attacks through browser extension* (2026) Nature Scientific Reports. https://www.nature.com/articles/s41598-026-35655-7
+16. *Phishing URL detection with neural networks: empirical study* (2024) Nature Scientific Reports. https://www.nature.com/articles/s41598-024-74725-6
+17. *Real-time phishing URL detection framework using deep learning* (2024) Taylor & Francis. https://www.tandfonline.com/doi/full/10.1080/00051144.2024.2415797
+18. *Malicious Website Detection Using Machine Learning with Chrome Extension* (2024) IJARCCE. https://ijarcce.com/wp-content/uploads/2024/04/IJARCCE.2024.134130.pdf
+19. *An Ensemble-Based Malware Detection Model Using Minimum Feature Set* (2019) Mendel Journal. https://mendel-journal.org/index.php/mendel/article/view/102
+20. *Real-Time Phishing Detection using Lightweight Deep Learning Models* (2026) IJERT. https://www.ijert.org/real-time-phishing-detection-using-lightweight-deep-learning-models-ijertv15is030957
+21. *Prevention of URL Attacks by Analyzing Browser Extension* (2023) IJSRET. https://ijsret.com/wp-content/uploads/2023/11/IJSRET_V9_issue6_424.pdf
+22. *Ensembling Machine Learning Models for Malware Detection* (2024) Elsevier Pure. https://abdn.elsevierpure.com/en/publications/ensembling-machine-learning-models-for-malware-detection/
